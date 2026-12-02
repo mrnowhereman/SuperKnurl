@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111318" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SuperKnurl" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>SuperKnurl</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: #111318;
+      color: #f3f4f6;
+      overflow: hidden;
+    }
+
+    #main-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Left Docked Toolbar */
+    #left-dock {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      bottom: 14px;
+      width: 244px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #161a23;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 12px;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+    .dock-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      color: #bfdbfe;
+    }
+    button, .btn-label {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active, .btn-label:active { background: #1d4ed8; }
+    button.secondary { background: #2c3446; }
+    button.secondary:active { background: #3b465e; }
+    button.small { padding: 7px 10px; font-size: 12px; }
+    button.active-mode {
+      background: #059669;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.45);
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-row button {
+      flex: 1;
+      padding: 8px 8px;
+      font-size: 12px;
+    }
+
+    .unit-toggle {
+      display: flex;
+      gap: 4px;
+      background: #10131a;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .unit-toggle button {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 6px;
+      background: transparent;
+      color: #9ca3af;
+    }
+    .unit-toggle button.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    #export-menu {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      background: #10131a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px;
+    }
+    #export-menu.open { display: flex; }
+    #export-menu button {
+      text-align: left;
+      background: #242b3b;
+      font-size: 13px;
+      padding: 8px 10px;
+    }
+
+    .card {
+      background: #10131a;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #9ca3af;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .num-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    select, input[type="number"] {
+      background: #181d28;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-size: 12px;
+    }
+    select { width: 100%; }
+    input[type="number"] {
+      width: 68px;
+      text-align: right;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+      height: 18px;
+    }
+    #status {
+      font-size: 11px;
+      color: #93c5fd;
+      padding-top: 2px;
+      line-height: 1.35;
+    }
+    .bottom-export {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Top-Right 3D ViewCube */
+    #cube-box {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 132px;
+      height: 132px;
+      z-index: 20;
+      background: #161a23;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #cube-canvas {
+      width: 132px;
+      height: 132px;
+      display: block;
+    }
+    #cube-caption {
+      position: absolute;
+      bottom: 4px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #9ca3af;
+      pointer-events: none;
+    }
+
+    .sr-file-input {
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="main-canvas"></canvas>
+
+  <aside id="left-dock">
+    <div class="dock-header">
+      <span>SuperKnurl</span>
+      <span id="pointer-badge" class="badge">Pen/Touch</span>
+    </div>
+
+    <div class="unit-toggle" role="group" aria-label="Dimension Units">
+      <button id="unit-metric-btn" class="active" type="button">Metric (mm)</button>
+      <button id="unit-imperial-btn" type="button">Imperial (in)</button>
+    </div>
+
+    <label id="import-btn" class="btn-label" for="file-input">Import File</label>
+    <button id="snap-btn" class="secondary" type="button">Snap</button>
+
+    <div class="card">
+      <div class="card-title">Cylinder Dimensions</div>
+      <button id="gen-cylinder-btn" type="button">Generate</button>
+
+      <div class="row">
+        <label for="dia-num">Diameter</label>
+        <div class="num-group">
+          <input id="dia-num" type="number" min="0.04" max="150" step="0.5" value="28" />
+          <span class="unit-label">mm</span>
+        </div>
+      </div>
+      <input id="dia-slider" type="range" min="1" max="80" step="0.5" value="28" />
+
+      <div class="row">
+        <label for="height-num">Height</label>
+        <div class="num-group">
+          <input id="height-num" type="number" min="0.04" max="200" step="0.5" value="20" />
+          <span class="unit-label">mm</span>
+        </div>
+      </div>
+      <input id="height-slider" type="range" min="1" max="100" step="0.5" value="20" />
+
+      <button id="clear-grid-btn" class="secondary small" type="button">Clear</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Knurl Pattern</div>
+      <select id="knurl-type">
+        <option value="diamond-knurl" selected>Diamond Knurl (Intersecting Helices)</option>
+        <option value="straight-knurl">Straight Knurl (Vertical Ridges)</option>
+        <option value="helical-knurl">Helical / Diagonal Knurl</option>
+      </select>
+
+      <div class="row">
+        <label for="knurl-count-slider">Circumference Teeth</label>
+        <span id="knurl-count-val">36</span>
+      </div>
+      <input id="knurl-count-slider" type="range" min="12" max="80" step="2" value="36" />
+
+      <div class="row">
+        <label for="knurl-depth-slider">Knurl Depth</label>
+        <span id="knurl-depth-val">0.60 mm</span>
+      </div>
+      <input id="knurl-depth-slider" type="range" min="0.15" max="2.0" step="0.05" value="0.6" />
+
+      <div class="row">
+        <label for="knurl-angle-slider">Helix Pitch Angle</label>
+        <span id="knurl-angle-val">35°</span>
+      </div>
+      <input id="knurl-angle-slider" type="range" min="15" max="60" step="5" value="35" />
+
+      <div class="btn-row">
+        <button id="generate-knurl-btn" type="button">Generate Knurls</button>
+        <button id="clear-knurl-btn" class="secondary" type="button">Clear Knurls</button>
+      </div>
+    </div>
+
+    <div id="status">Ready • Grid Empty (Import or Generate)</div>
+
+    <div class="bottom-export">
+      <div id="export-menu">
+        <button id="export-step-btn" type="button">Export STEP (.step)</button>
+        <button id="export-stl-btn" type="button">Export STL (.stl)</button>
+      </div>
+      <button id="export-btn" class="secondary" type="button">Export ▴</button>
+    </div>
+  </aside>
+
+  <div id="cube-box">
+    <canvas id="cube-canvas" width="132" height="132"></canvas>
+    <div id="cube-caption">2x TAP = AERIAL</div>
+  </div>
+
+  <input id="file-input" class="sr-file-input" type="file" accept=".stl,.step,.stp,.obj,*/*" />
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/STLLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/OBJLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/exporters/STLExporter.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js"></script>
+
+  <script>
+    const MM_PER_INCH = 25.4;
+
+    const statusEl = document.getElementById('status');
+    const pointerBadge = document.getElementById('pointer-badge');
+    const unitMetricBtn = document.getElementById('unit-metric-btn');
+    const unitImperialBtn = document.getElementById('unit-imperial-btn');
+    const fileInput = document.getElementById('file-input');
+    const snapBtn = document.getElementById('snap-btn');
+    const genCylinderBtn = document.getElementById('gen-cylinder-btn');
+    const clearGridBtn = document.getElementById('clear-grid-btn');
+    const exportBtn = document.getElementById('export-btn');
+    const exportMenu = document.getElementById('export-menu');
+    const exportStepBtn = document.getElementById('export-step-btn');
+    const exportStlBtn = document.getElementById('export-stl-btn');
+
+    snapBtn.disabled = false;
+    fileInput.removeAttribute('capture');
+
+    let unitSystem = 'metric';
+    let snapModeActive = false;
+    let knurlPickActive = false;
+    let selectedImportSideInfo = null;
+    let occtInstancePromise = null;
+    let occtWriterPromise = null;
+
+    let getCurrentDimsMm = () => ({ diameterMm: 28, heightMm: 20 });
+
+    function getOcct() {
+      if (occtInstancePromise) return occtInstancePromise;
+      if (typeof occtimportjs === 'function') {
+        occtInstancePromise = occtimportjs({
+          locateFile: (name) => 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/' + name
+        }).catch(() => null);
+      } else {
+        occtInstancePromise = Promise.resolve(null);
+      }
+      return occtInstancePromise;
+    }
+
+    async function getOpenCascadeWriter() {
+      if (occtWriterPromise) return occtWriterPromise;
+      occtWriterPromise = (async () => {
+        try {
+          const mod = await import('https://cdn.jsdelivr.net/npm/opencascade.js@2.0.0-beta.b797072/dist/opencascade.full.js');
+          const initOc = mod && mod.default ? mod.default : null;
+          if (!initOc) return null;
+          return await initOc();
+        } catch (_) {
+          return null;
+        }
+      })();
+      return occtWriterPromise;
+    }
+
+    function toDisplayUnit(mmVal) {
+      return unitSystem === 'imperial' ? mmVal / MM_PER_INCH : mmVal;
+    }
+
+    function fromDisplayUnit(dispVal) {
+      return unitSystem === 'imperial' ? dispVal * MM_PER_INCH : dispVal;
+    }
+
+    function unitSuffix() {
+      return unitSystem === 'imperial' ? 'in' : 'mm';
+    }
+
+    function formatLength(mmVal) {
+      if (unitSystem === 'imperial') {
+        return (mmVal / MM_PER_INCH).toFixed(3) + ' in';
+      }
+      return mmVal.toFixed(2) + ' mm';
+    }
+
+    function setSnapMode(active) {
+      snapModeActive = Boolean(active);
+      snapBtn.classList.toggle('active-mode', snapModeActive);
+      snapBtn.textContent = snapModeActive ? 'Tap Face to Snap…' : 'Snap';
+      if (snapModeActive) {
+        knurlPickActive = false;
+        statusEl.textContent = 'Snap • Tap the face you want on the floor';
+      }
+    }
+
+    exportBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      exportMenu.classList.toggle('open');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!exportMenu.contains(e.target) && e.target !== exportBtn) {
+        exportMenu.classList.remove('open');
+      }
+    });
+
+    async function saveDirectlyToFiles(filename, mimeType, contentStr) {
+      const blob = new Blob([contentStr], { type: mimeType });
+
+      try {
+        if (typeof File !== 'undefined' && navigator.canShare) {
+          const fileObj = new File([blob], filename, { type: mimeType });
+          if (navigator.canShare({ files: [fileObj] }) && navigator.share) {
+            await navigator.share({ files: [fileObj], title: filename });
+            statusEl.textContent = 'Saved ' + filename;
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          statusEl.textContent = 'Save cancelled';
+          return;
+        }
+      }
+
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1500);
+        statusEl.textContent = 'Exported ' + filename;
+      } catch (_) {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        statusEl.textContent = 'Opened ' + filename;
+      }
+    }
+
+    let getExportTarget = () => null;
+    let rebuildKnurlGeometry = null;
+    let clearKnurlGeometry = null;
+
+    function handleFileSelectionEvent(e) {
+      const file = e.target && e.target.files && e.target.files[0];
+      if (!file) {
+        statusEl.textContent = 'No file returned by picker';
+        return;
+      }
+      statusEl.textContent = 'Importing ' + file.name + '…';
+      if (typeof window.handleImportedFile === 'function') {
+        window.handleImportedFile(file);
+      } else {
+        statusEl.textContent = 'Selected: ' + file.name;
+      }
+      setTimeout(() => {
+        try { fileInput.value = ''; } catch (_) {}
+      }, 250);
+    }
+
+    fileInput.addEventListener('change', handleFileSelectionEvent);
+    fileInput.addEventListener('input', handleFileSelectionEvent);
+
+    exportStlBtn.addEventListener('click', () => {
+      exportMenu.classList.remove('open');
+      const target = getExportTarget();
+      if (!target || target.children.length === 0 || typeof THREE === 'undefined' || !THREE.STLExporter) {
+        statusEl.textContent = 'Nothing on grid to export';
+        return;
+      }
+      const exporter = new THREE.STLExporter();
+      const asciiStl = exporter.parse(target, { binary: false });
+      saveDirectlyToFiles('superknurl.stl', 'model/stl', asciiStl);
+    });
+
+    function buildFallbackStepCylinder(diameterMm, heightMm) {
+      const r = Math.max(0.25, diameterMm / 2);
+      const h = Math.max(0.5, heightMm);
+      const segs = 36;
+      const lines = [
+        'ISO-10303-21;',
+        'HEADER;',
+        "FILE_DESCRIPTION(('SuperKnurl AP214 Cylinder'),'2;1');",
+        "FILE_NAME('superknurl.step','2026-12-02T09:45:00',('SuperKnurl'),('SuperKnurl'),'SuperKnurl','SuperKnurl','');",
+        "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));",
+        'ENDSEC;',
+        'DATA;',
+        "#1=APPLICATION_CONTEXT('core data for automotive mechanical design processes');",
+        "#2=APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#1);",
+        "#3=PRODUCT_CONTEXT('',#1,'mechanical');",
+        "#4=PRODUCT('SuperKnurl_Cylinder','SuperKnurl_Cylinder','',(#3));",
+        "#5=PRODUCT_DEFINITION_FORMATION('1','',#4);",
+        "#6=PRODUCT_DEFINITION_CONTEXT('part definition',#1,'design');",
+        "#7=PRODUCT_DEFINITION('design','',#5,#6);",
+        "#8=PRODUCT_DEFINITION_SHAPE('','',#7);",
+        "#9=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));",
+        "#10=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));",
+        "#11=(NAMED_UNIT(*)SOLID_ANGLE_UNIT()SI_UNIT($,.STERADIAN.));",
+        "#12=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.01),#9,'distance_accuracy_value','confusion accuracy');",
+        "#13=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#12))GLOBAL_UNIT_ASSIGNED_CONTEXT((#9,#10,#11))REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'));",
+        "#14=CARTESIAN_POINT('',(0.0,0.0,0.0));",
+        "#15=DIRECTION('',(0.0,0.0,1.0));",
+        "#16=DIRECTION('',(1.0,0.0,0.0));",
+        "#17=AXIS2_PLACEMENT_3D('',#14,#15,#16);"
+      ];
+
+      let nextId = 18;
+      const botVerts = [];
+      const topVerts = [];
+
+      function fNum(n) {
+        return (Math.abs(n) < 1e-5 ? 0 : n).toFixed(4);
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const ang = (i / segs) * Math.PI * 2;
+        const x = r * Math.cos(ang);
+        const y = r * Math.sin(ang);
+
+        const pb = nextId++;
+        lines.push(`#${pb}=CARTESIAN_POINT('',(${fNum(x)},${fNum(y)},0.0));`);
+        const vb = nextId++;
+        lines.push(`#${vb}=VERTEX_POINT('',#${pb});`);
+        botVerts.push({ ptId: pb, vId: vb, x, y });
+
+        const pt = nextId++;
+        lines.push(`#${pt}=CARTESIAN_POINT('',(${fNum(x)},${fNum(y)},${fNum(h)}));`);
+        const vt = nextId++;
+        lines.push(`#${vt}=VERTEX_POINT('',#${pt});`);
+        topVerts.push({ ptId: pt, vId: vt, x, y });
+      }
+
+      const botCenterPt = nextId++;
+      lines.push(`#${botCenterPt}=CARTESIAN_POINT('',(0.0,0.0,0.0));`);
+      const topCenterPt = nextId++;
+      lines.push(`#${topCenterPt}=CARTESIAN_POINT('',(0.0,0.0,${fNum(h)}));`);
+
+      function makeLineEdge(vA, ptA, vB, ptB) {
+        const dx = ptB.x - ptA.x;
+        const dy = ptB.y - ptA.y;
+        const dz = ptB.z - ptA.z;
+        const len = Math.hypot(dx, dy, dz) || 1;
+        const dId = nextId++;
+        lines.push(`#${dId}=DIRECTION('',(${fNum(dx / len)},${fNum(dy / len)},${fNum(dz / len)}));`);
+        const vecId = nextId++;
+        lines.push(`#${vecId}=VECTOR('',#${dId},${fNum(len)});`);
+        const lId = nextId++;
+        lines.push(`#${lId}=LINE('',#${ptA.id},#${vecId});`);
+        const eId = nextId++;
+        lines.push(`#${eId}=EDGE_CURVE('',#${vA},#${vB},#${lId},.T.);`);
+        return eId;
+      }
+
+      const faces = [];
+
+      const botLoopEdges = [];
+      for (let i = 0; i < segs; i++) {
+        const curr = botVerts[i];
+        const next = botVerts[(i + 1) % segs];
+        const eId = makeLineEdge(next.vId, { id: next.ptId, x: next.x, y: next.y, z: 0 }, curr.vId, { id: curr.ptId, x: curr.x, y: curr.y, z: 0 });
+        const oeId = nextId++;
+        lines.push(`#${oeId}=ORIENTED_EDGE('',*,*,#${eId},.T.);`);
+        botLoopEdges.push(`#${oeId}`);
+      }
+      const botDir = nextId++;
+      lines.push(`#${botDir}=DIRECTION('',(0.0,0.0,-1.0));`);
+      const botRef = nextId++;
+      lines.push(`#${botRef}=DIRECTION('',(1.0,0.0,0.0));`);
+      const botAx = nextId++;
+      lines.push(`#${botAx}=AXIS2_PLACEMENT_3D('',#${botCenterPt},#${botDir},#${botRef});`);
+      const botPl = nextId++;
+      lines.push(`#${botPl}=PLANE('',#${botAx});`);
+      const botLoop = nextId++;
+      lines.push(`#${botLoop}=EDGE_LOOP('',(${botLoopEdges.join(',')}));`);
+      const botBound = nextId++;
+      lines.push(`#${botBound}=FACE_OUTER_BOUND('',#${botLoop},.T.);`);
+      const botFace = nextId++;
+      lines.push(`#${botFace}=ADVANCED_FACE('',(#${botBound}),#${botPl},.T.);`);
+      faces.push(`#${botFace}`);
+
+      const topLoopEdges = [];
+      for (let i = 0; i < segs; i++) {
+        const curr = topVerts[i];
+        const next = topVerts[(i + 1) % segs];
+        const eId = makeLineEdge(curr.vId, { id: curr.ptId, x: curr.x, y: curr.y, z: h }, next.vId, { id: next.ptId, x: next.x, y: next.y, z: h });
+        const oeId = nextId++;
+        lines.push(`#${oeId}=ORIENTED_EDGE('',*,*,#${eId},.T.);`);
+        topLoopEdges.push(`#${oeId}`);
+      }
+      const topDir = nextId++;
+      lines.push(`#${topDir}=DIRECTION('',(0.0,0.0,1.0));`);
+      const topRef = nextId++;
+      lines.push(`#${topRef}=DIRECTION('',(1.0,0.0,0.0));`);
+      const topAx = nextId++;
+      lines.push(`#${topAx}=AXIS2_PLACEMENT_3D('',#${topCenterPt},#${topDir},#${topRef});`);
+      const topPl = nextId++;
+      lines.push(`#${topPl}=PLANE('',#${topAx});`);
+      const topLoop = nextId++;
+      lines.push(`#${topLoop}=EDGE_LOOP('',(${topLoopEdges.join(',')}));`);
+      const topBound = nextId++;
+      lines.push(`#${topBound}=FACE_OUTER_BOUND('',#${topLoop},.T.);`);
+      const topFace = nextId++;
+      lines.push(`#${topFace}=ADVANCED_FACE('',(#${topBound}),#${topPl},.T.);`);
+      faces.push(`#${topFace}`);
+
+      for (let i = 0; i < segs; i++) {
+        const b0 = botVerts[i];
+        const b1 = botVerts[(i + 1) % segs];
+        const t1 = topVerts[(i + 1) % segs];
+        const t0 = topVerts[i];
+
+        const e0 = makeLineEdge(b0.vId, { id: b0.ptId, x: b0.x, y: b0.y, z: 0 }, b1.vId, { id: b1.ptId, x: b1.x, y: b1.y, z: 0 });
+        const e1 = makeLineEdge(b1.vId, { id: b1.ptId, x: b1.x, y: b1.y, z: 0 }, t1.vId, { id: t1.ptId, x: t1.x, y: t1.y, z: h });
+        const e2 = makeLineEdge(t1.vId, { id: t1.ptId, x: t1.x, y: t1.y, z: h }, t0.vId, { id: t0.ptId, x: t0.x, y: t0.y, z: h });
+        const e3 = makeLineEdge(t0.vId, { id: t0.ptId, x: t0.x, y: t0.y, z: h }, b0.vId, { id: b0.ptId, x: b0.x, y: b0.y, z: 0 });
+
+        const oe0 = nextId++; lines.push(`#${oe0}=ORIENTED_EDGE('',*,*,#${e0},.T.);`);
+        const oe1 = nextId++; lines.push(`#${oe1}=ORIENTED_EDGE('',*,*,#${e1},.T.);`);
+        const oe2 = nextId++; lines.push(`#${oe2}=ORIENTED_EDGE('',*,*,#${e2},.T.);`);
+        const oe3 = nextId++; lines.push(`#${oe3}=ORIENTED_EDGE('',*,*,#${e3},.T.);`);
+
+        const nOutX = Math.cos(((i + 0.5) / segs) * Math.PI * 2);
+        const nOutY = Math.sin(((i + 0.5) / segs) * Math.PI * 2);
+        const sDir = nextId++;
+        lines.push(`#${sDir}=DIRECTION('',(${fNum(nOutX)},${fNum(nOutY)},0.0));`);
+        const sRef = nextId++;
+        lines.push(`#${sRef}=DIRECTION('',(0.0,0.0,1.0));`);
+        const sAx = nextId++;
+        lines.push(`#${sAx}=AXIS2_PLACEMENT_3D('',#${b0.ptId},#${sDir},#${sRef});`);
+        const sPl = nextId++;
+        lines.push(`#${sPl}=PLANE('',#${sAx});`);
+        const sLoop = nextId++;
+        lines.push(`#${sLoop}=EDGE_LOOP('',(#${oe0},#${oe1},#${oe2},#${oe3}));`);
+        const sBound = nextId++;
+        lines.push(`#${sBound}=FACE_OUTER_BOUND('',#${sLoop},.T.);`);
+        const sFace = nextId++;
+        lines.push(`#${sFace}=ADVANCED_FACE('',(#${sBound}),#${sPl},.T.);`);
+        faces.push(`#${sFace}`);
+      }
+
+      const shellId = nextId++;
+      lines.push(`#${shellId}=CLOSED_SHELL('',(${faces.join(',')}));`);
+      const brepId = nextId++;
+      lines.push(`#${brepId}=MANIFOLD_SOLID_BREP('SuperKnurl_Cylinder',#${shellId});`);
+      const shapeRepId = nextId++;
+      lines.push(`#${shapeRepId}=ADVANCED_BREP_SHAPE_REPRESENTATION('SuperKnurl_Rep',(#17,#${brepId}),#13);`);
+      const shapeDefRepId = nextId++;
+      lines.push(`#${shapeDefRepId}=SHAPE_DEFINITION_REPRESENTATION(#8,#${shapeRepId});`);
+      lines.push('ENDSEC;');
+      lines.push('END-ISO-10303-21;');
+      return lines.join('\n');
+    }
+
+    async function buildOpenCascadeStep(diameterMm, heightMm) {
+      const oc = await getOpenCascadeWriter();
+      if (!oc || !oc.BRepPrimAPI_MakeCylinder_1 || !oc.STEPControl_Writer_1) {
+        return buildFallbackStepCylinder(diameterMm, heightMm);
+      }
+
+      const radius = Math.max(0.25, diameterMm / 2);
+      const height = Math.max(0.5, heightMm);
+      const cyl = new oc.BRepPrimAPI_MakeCylinder_1(radius, height);
+      cyl.Build();
+      const shape = cyl.Shape();
+
+      const writer = new oc.STEPControl_Writer_1();
+      const progress = new oc.Message_ProgressRange_1();
+      writer.Transfer_1(shape, oc.STEPControl_StepModelType.STEPControl_AsIs, true, progress);
+
+      const outPath = '/superknurl_brep.step';
+      writer.Write(outPath);
+      const stepStr = oc.FS.readFile(outPath, { encoding: 'utf8' });
+      try { oc.FS.unlink(outPath); } catch (_) {}
+      return stepStr;
+    }
+
+    function parseStepFallback(stepText) {
+      const pts = new Map();
+      const verts = new Map();
+      const edges = new Map();
+      const edgeLoops = [];
+
+      const entityRegex = /#(\d+)\s*=\s*([A-Z0-9_]+)\s*\(([\s\S]*?)\)\s*;/g;
+      let match;
+      while ((match = entityRegex.exec(stepText)) !== null) {
+        const id = match[1];
+        const type = match[2];
+        const body = match[3];
+
+        if (type === 'CARTESIAN_POINT') {
+          const coordMatch = body.match(/\(\s*([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*,\s*([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*,\s*([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*\)/);
+          if (coordMatch) {
+            pts.set(id, new THREE.Vector3(parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), parseFloat(coordMatch[3])));
+          }
+        } else if (type === 'VERTEX_POINT') {
+          const pMatch = body.match(/#(\d+)/);
+          if (pMatch) verts.set(id, pMatch[1]);
+        } else if (type === 'EDGE_CURVE') {
+          const vMatches = [...body.matchAll(/#(\d+)/g)];
+          if (vMatches.length >= 2) {
+            edges.set(id, { vStart: vMatches[0][1], vEnd: vMatches[1][1] });
+          }
+        } else if (type === 'EDGE_LOOP') {
+          const oeMatches = [...body.matchAll(/#(\d+)/g)];
+          if (oeMatches.length >= 3) {
+            edgeLoops.push(oeMatches.map((m) => m[1]));
+          }
+        }
+      }
+
+      const positions = [];
+      for (const loop of edgeLoops) {
+        const loopVerts = [];
+        for (const oeId of loop) {
+          const oeMatch = stepText.match(new RegExp(`#${oeId}\\s*=\\s*ORIENTED_EDGE\\s*\\([^;]*#(\\d+)\\s*,\\s*(\\.[TF]\\.)\\s*\\)`));
+          if (!oeMatch) continue;
+          const edge = edges.get(oeMatch[1]);
+          if (!edge) continue;
+          const forward = oeMatch[2] === '.T.';
+          const vId = forward ? edge.vStart : edge.vEnd;
+          const ptId = verts.get(vId);
+          const vec = pts.get(ptId);
+          if (vec && !loopVerts.some((existing) => existing.distanceToSquared(vec) < 1e-8)) {
+            loopVerts.push(vec);
+          }
+        }
+        for (let i = 1; i + 1 < loopVerts.length; i++) {
+          positions.push(
+            loopVerts[0].x, loopVerts[0].y, loopVerts[0].z,
+            loopVerts[i].x, loopVerts[i].y, loopVerts[i].z,
+            loopVerts[i + 1].x, loopVerts[i + 1].y, loopVerts[i + 1].z
+          );
+        }
+      }
+
+      if (positions.length === 0) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    async function parseStepWithOcct(arrayBuffer) {
+      const occt = await getOcct();
+      if (occt && typeof occt.ReadStepFile === 'function') {
+        const fileBuffer = new Uint8Array(arrayBuffer);
+        const result = occt.ReadStepFile(fileBuffer, null);
+        if (result && result.success && Array.isArray(result.meshes) && result.meshes.length > 0) {
+          const group = new THREE.Group();
+          for (const m of result.meshes) {
+            if (!m.attributes || !m.attributes.position || !m.attributes.position.array) continue;
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(m.attributes.position.array, 3));
+            if (m.attributes.normal && m.attributes.normal.array) {
+              geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
+            }
+            if (m.index && m.index.array) {
+              geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.index.array), 1));
+            }
+            const nonIdx = geo.index ? geo.toNonIndexed() : geo;
+            nonIdx.computeVertexNormals();
+            const mat = new THREE.MeshStandardMaterial({
+              color: 0x60a5fa,
+              metalness: 0.55,
+              roughness: 0.3,
+              flatShading: true,
+              side: THREE.DoubleSide
+            });
+            group.add(new THREE.Mesh(nonIdx, mat));
+          }
+          if (group.children.length > 0) return group;
+        }
+      }
+      const fallbackText = new TextDecoder().decode(arrayBuffer);
+      const fallbackGeo = parseStepFallback(fallbackText);
+      if (fallbackGeo) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(fallbackGeo, new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.55, roughness: 0.3, flatShading: true, side: THREE.DoubleSide })));
+        return g;
+      }
+      return null;
+    }
+
+    exportStepBtn.addEventListener('click', async () => {
+      exportMenu.classList.remove('open');
+      const target = getExportTarget();
+      if (!target || target.children.length === 0) {
+        statusEl.textContent = 'Nothing on grid to export';
+        return;
+      }
+      const dims = getCurrentDimsMm();
+      statusEl.textContent = 'Building B-Rep STEP solid...';
+      const stepText = await buildOpenCascadeStep(dims.diameterMm, dims.heightMm);
+      await saveDirectlyToFiles('superknurl.step', 'application/step', stepText);
+    });
+
+    if (typeof THREE === 'undefined') {
+      statusEl.textContent = '3D library did not load (check network)';
+    } else {
+      const mainCanvas = document.getElementById('main-canvas');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x111318);
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(36, 42, 36);
+
+      const renderer = new THREE.WebGLRenderer({ canvas: mainCanvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      const controls = new THREE.OrbitControls(camera, mainCanvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(0, 10, 0);
+
+      const gridHelper = new THREE.GridHelper(100, 20, 0x64748b, 0x2a3140);
+      scene.add(gridHelper);
+
+      const axesHelper = new THREE.AxesHelper(30);
+      scene.add(axesHelper);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+      keyLight.position.set(40, 60, 40);
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+      fillLight.position.set(-40, 20, -40);
+      scene.add(fillLight);
+
+      const modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+      getExportTarget = () => modelGroup;
+
+      let hasModel = false;
+      let isImported = false;
+      let baseImportSize = new THREE.Vector3(28, 20, 28);
+      let currentDiameterMm = 28;
+      let currentHeightMm = 20;
+
+      let knurlApplied = false;
+      let knurlType = 'diamond-knurl';
+      let knurlCount = 36;
+      let knurlDepthMm = 0.6;
+      let knurlAngleDeg = 35;
+
+      getCurrentDimsMm = () => ({
+        diameterMm: currentDiameterMm,
+        heightMm: currentHeightMm
+      });
+
+      const knurlTypeSelect = document.getElementById('knurl-type');
+      const knurlCountSlider = document.getElementById('knurl-count-slider');
+      const knurlCountVal = document.getElementById('knurl-count-val');
+      const knurlDepthSlider = document.getElementById('knurl-depth-slider');
+      const knurlDepthVal = document.getElementById('knurl-depth-val');
+      const knurlAngleSlider = document.getElementById('knurl-angle-slider');
+      const knurlAngleVal = document.getElementById('knurl-angle-val');
+      const generateKnurlBtn = document.getElementById('generate-knurl-btn');
+      const clearKnurlBtn = document.getElementById('clear-knurl-btn');
+
+      const cylMat = new THREE.MeshStandardMaterial({
+        color: 0xa0aab8,
+        metalness: 0.65,
+        roughness: 0.28,
+        flatShading: true,
+        side: THREE.DoubleSide
+      });
+
+      const diaSlider = document.getElementById('dia-slider');
+      const diaNum = document.getElementById('dia-num');
+      const heightSlider = document.getElementById('height-slider');
+      const heightNum = document.getElementById('height-num');
+      const unitLabels = document.querySelectorAll('.unit-label');
+
+      function refreshUnitUI() {
+        const isImp = unitSystem === 'imperial';
+        unitMetricBtn.classList.toggle('active', !isImp);
+        unitImperialBtn.classList.toggle('active', isImp);
+        unitLabels.forEach((el) => { el.textContent = unitSuffix(); });
+
+        if (isImp) {
+          diaSlider.min = (1 / MM_PER_INCH).toFixed(2);
+          diaSlider.max = (80 / MM_PER_INCH).toFixed(2);
+          diaSlider.step = '0.02';
+          diaNum.min = '0.01';
+          diaNum.max = '6.00';
+          diaNum.step = '0.02';
+
+          heightSlider.min = (1 / MM_PER_INCH).toFixed(2);
+          heightSlider.max = (100 / MM_PER_INCH).toFixed(2);
+          heightSlider.step = '0.02';
+          heightNum.min = '0.01';
+          heightNum.max = '8.00';
+          heightNum.step = '0.02';
+
+          knurlDepthSlider.min = (0.15 / MM_PER_INCH).toFixed(3);
+          knurlDepthSlider.max = (2.0 / MM_PER_INCH).toFixed(3);
+          knurlDepthSlider.step = '0.005';
+        } else {
+          diaSlider.min = '1';
+          diaSlider.max = '80';
+          diaSlider.step = '0.5';
+          diaNum.min = '1';
+          diaNum.max = '150';
+          diaNum.step = '0.5';
+
+          heightSlider.min = '1';
+          heightSlider.max = '100';
+          heightSlider.step = '0.5';
+          heightNum.min = '1';
+          heightNum.max = '200';
+          heightNum.step = '0.5';
+
+          knurlDepthSlider.min = '0.15';
+          knurlDepthSlider.max = '2.0';
+          knurlDepthSlider.step = '0.05';
+        }
+
+        syncSizeUI(currentDiameterMm, currentHeightMm);
+        knurlDepthVal.textContent = formatLength(knurlDepthMm);
+        knurlDepthSlider.value = toDisplayUnit(knurlDepthMm);
+      }
+
+      function syncSizeUI(dMm, hMm) {
+        const dDisp = toDisplayUnit(dMm);
+        const hDisp = toDisplayUnit(hMm);
+        const dec = unitSystem === 'imperial' ? 3 : 1;
+        diaSlider.value = dDisp;
+        diaNum.value = Number(dDisp.toFixed(dec));
+        heightSlider.value = hDisp;
+        heightNum.value = Number(hDisp.toFixed(dec));
+      }
+
+      function sharpRidge(phase) {
+        const frac = (phase % 1 + 1) % 1;
+        const tri = 1 - Math.abs(frac * 2 - 1);
+        return Math.pow(tri, 1.35);
+      }
+
+      function buildKnurledCylinderGeometry(diameterMm, heightMm, pattern, teethCount, depthMm, angleDeg) {
+        const cols = Math.max(12, Math.min(84, teethCount));
+        const baseR = Math.max(0.5, diameterMm / 2);
+        const h = Math.max(1.0, heightMm);
+        const depth = Math.min(baseR * 0.25, Math.max(0.1, depthMm));
+        const slope = Math.tan((angleDeg * Math.PI) / 180);
+
+        const circ = 2 * Math.PI * baseR;
+        const cellPitch = circ / cols;
+        const rows = Math.max(8, Math.min(72, Math.round(h / Math.max(0.75, cellPitch * 0.85))));
+
+        const uSegs = cols * 2;
+        const vSegs = rows * 2;
+
+        const positions = [];
+        const indices = [];
+
+        function surfacePoint(iu, iv) {
+          const u = iu / uSegs;
+          const v = iv / vSegs;
+          const y = v * h;
+
+          const phaseBase = u * cols;
+          const helixShift = ((y / baseR) * slope) / ((2 * Math.PI) / cols);
+
+          let r = baseR;
+          if (pattern === 'diamond-knurl') {
+            const ridgeCW = sharpRidge(phaseBase + helixShift);
+            const ridgeCCW = sharpRidge(phaseBase - helixShift);
+            const diamond = Math.min(ridgeCW, ridgeCCW);
+            r = (baseR - depth * 0.45) + diamond * depth;
+          } else if (pattern === 'helical-knurl') {
+            const ridge = sharpRidge(phaseBase + helixShift);
+            r = (baseR - depth * 0.45) + ridge * depth;
+          } else {
+            const ridge = sharpRidge(phaseBase);
+            r = (baseR - depth * 0.45) + ridge * depth;
+          }
+
+          const theta = u * Math.PI * 2;
+          return new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        }
+
+        const gridVerts = [];
+        for (let iv = 0; iv <= vSegs; iv++) {
+          const rowArr = [];
+          for (let iu = 0; iu <= uSegs; iu++) {
+            const p = surfacePoint(iu, iv);
+            positions.push(p.x, p.y, p.z);
+            rowArr.push(positions.length / 3 - 1);
+          }
+          gridVerts.push(rowArr);
+        }
+
+        for (let iv = 0; iv < vSegs; iv++) {
+          for (let iu = 0; iu < uSegs; iu++) {
+            const a = gridVerts[iv][iu];
+            const b = gridVerts[iv][iu + 1];
+            const c = gridVerts[iv + 1][iu + 1];
+            const d = gridVerts[iv + 1][iu];
+            indices.push(a, b, d);
+            indices.push(b, c, d);
+          }
+        }
+
+        const topCenterIdx = positions.length / 3;
+        positions.push(0, h, 0);
+        for (let iu = 0; iu < uSegs; iu++) {
+          const v0 = gridVerts[vSegs][iu];
+          const v1 = gridVerts[vSegs][iu + 1];
+          indices.push(topCenterIdx, v1, v0);
+        }
+
+        const botCenterIdx = positions.length / 3;
+        positions.push(0, 0, 0);
+        for (let iu = 0; iu < uSegs; iu++) {
+          const v0 = gridVerts[0][iu];
+          const v1 = gridVerts[0][iu + 1];
+          indices.push(botCenterIdx, v0, v1);
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        const nonIdx = geo.toNonIndexed();
+        nonIdx.computeVertexNormals();
+        return nonIdx;
+      }
+
+      function buildCylinderGeometry(diameterMm, heightMm) {
+        if (knurlApplied) {
+          return buildKnurledCylinderGeometry(
+            diameterMm,
+            heightMm,
+            knurlType,
+            knurlCount,
+            knurlDepthMm,
+            knurlAngleDeg
+          );
+        }
+        const radius = diameterMm / 2;
+        return new THREE.CylinderGeometry(radius, radius, heightMm, 48, 1, false);
+      }
+
+      clearKnurlGeometry = function () {
+        knurlApplied = false;
+        if (hasModel && !isImported) {
+          rebuildCylinder(false);
+        }
+      };
+
+      rebuildKnurlGeometry = function () {
+        if (!hasModel || isImported) return;
+        rebuildCylinder(true);
+      };
+
+      function rebuildCylinder(keepArrows) {
+        if (!hasModel || isImported) return;
+        modelGroup.clear();
+        modelGroup.position.set(0, 0, 0);
+        modelGroup.quaternion.identity();
+        const geo = buildCylinderGeometry(currentDiameterMm, currentHeightMm);
+        const mesh = new THREE.Mesh(geo, cylMat);
+        mesh.position.y = knurlApplied ? 0 : currentHeightMm / 2;
+        modelGroup.add(mesh);
+        controls.target.set(0, currentHeightMm / 2, 0);
+        if (!keepArrows) clearArrows();
+      }
+
+      function updateStatusSummary(prefix) {
+        if (!hasModel) {
+          statusEl.textContent = (prefix ? prefix + ' • ' : '') + 'Grid Empty';
+          return;
+        }
+        statusEl.textContent = `Ø ${formatLength(currentDiameterMm)} • H ${formatLength(currentHeightMm)} • ${knurlApplied ? knurlType : 'Smooth'}`;
+      }
+
+      function setDimensionsMm(dMm, hMm, keepArrows) {
+        currentDiameterMm = Math.max(0.5, dMm);
+        currentHeightMm = Math.max(0.5, hMm);
+        syncSizeUI(currentDiameterMm, currentHeightMm);
+
+        if (hasModel && !isImported) {
+          rebuildCylinder(keepArrows);
+        } else if (hasModel && isImported) {
+          modelGroup.scale.set(
+            currentDiameterMm / (baseImportSize.x || 1),
+            currentHeightMm / (baseImportSize.y || 1),
+            currentDiameterMm / (baseImportSize.z || 1)
+          );
+        }
+        updateStatusSummary();
+      }
+
+      genCylinderBtn.addEventListener('click', () => {
+        isImported = false;
+        hasModel = true;
+        knurlPickActive = false;
+        selectedImportSideInfo = null;
+        modelGroup.scale.set(1, 1, 1);
+        setSnapMode(false);
+        rebuildCylinder(false);
+        updateStatusSummary('Cylinder created');
+      });
+
+      unitMetricBtn.addEventListener('click', () => {
+        if (unitSystem === 'metric') return;
+        unitSystem = 'metric';
+        refreshUnitUI();
+        updateStatusSummary();
+      });
+
+      unitImperialBtn.addEventListener('click', () => {
+        if (unitSystem === 'imperial') return;
+        unitSystem = 'imperial';
+        refreshUnitUI();
+        updateStatusSummary();
+      });
+
+      knurlTypeSelect.addEventListener('change', () => {
+        knurlType = knurlTypeSelect.value;
+        if (knurlApplied) rebuildKnurlGeometry();
+        statusEl.textContent = 'Pattern: ' + knurlType;
+      });
+
+      knurlCountSlider.addEventListener('input', () => {
+        knurlCount = parseInt(knurlCountSlider.value, 10);
+        knurlCountVal.textContent = String(knurlCount);
+        if (knurlApplied) rebuildKnurlGeometry();
+      });
+
+      knurlDepthSlider.addEventListener('input', () => {
+        knurlDepthMm = fromDisplayUnit(parseFloat(knurlDepthSlider.value));
+        knurlDepthVal.textContent = formatLength(knurlDepthMm);
+        if (knurlApplied) rebuildKnurlGeometry();
+      });
+
+      knurlAngleSlider.addEventListener('input', () => {
+        knurlAngleDeg = parseInt(knurlAngleSlider.value, 10);
+        knurlAngleVal.textContent = knurlAngleDeg + '°';
+        if (knurlApplied) rebuildKnurlGeometry();
+      });
+
+      generateKnurlBtn.addEventListener('click', () => {
+        knurlType = knurlTypeSelect.value;
+        knurlCount = parseInt(knurlCountSlider.value, 10);
+        knurlDepthMm = fromDisplayUnit(parseFloat(knurlDepthSlider.value));
+        knurlAngleDeg = parseInt(knurlAngleSlider.value, 10);
+
+        if (!hasModel) {
+          statusEl.textContent = 'Import or generate a model first';
+          return;
+        }
+        knurlApplied = true;
+        rebuildKnurlGeometry();
+        statusEl.textContent = 'Generated ' + knurlType;
+      });
+
+      clearKnurlBtn.addEventListener('click', () => {
+        clearKnurlGeometry();
+        statusEl.textContent = 'Cleared knurling';
+      });
+
+      // Inward / Outward Arrows
+      const arrowGroup = new THREE.Group();
+      arrowGroup.visible = false;
+      scene.add(arrowGroup);
+
+      const outArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 11, 0x22c55e, 3.2, 2.0);
+      const inArrow = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(), 11, 0xf59e0b, 3.2, 2.0);
+      arrowGroup.add(outArrow);
+      arrowGroup.add(inArrow);
+
+      const markerMesh = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 2.0, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, depthTest: false })
+      );
+      markerMesh.renderOrder = 99;
+      arrowGroup.add(markerMesh);
+
+      let activeFace = null;
+      let draggingFace = false;
+      let dragPrevX = 0;
+      let dragPrevY = 0;
+      const activePointers = new Set();
+
+      function releaseFaceDrag() {
+        if (draggingFace) {
+          draggingFace = false;
+          controls.enabled = true;
+        }
+      }
+
+      function clearArrows() {
+        releaseFaceDrag();
+        activeFace = null;
+        arrowGroup.visible = false;
+        cylMat.emissive.setHex(0x000000);
+        cylMat.emissiveIntensity = 0;
+      }
+
+      function clearGridModel() {
+        clearArrows();
+        setSnapMode(false);
+        knurlPickActive = false;
+        selectedImportSideInfo = null;
+        knurlApplied = false;
+        modelGroup.clear();
+        modelGroup.position.set(0, 0, 0);
+        modelGroup.quaternion.identity();
+        modelGroup.scale.set(1, 1, 1);
+        hasModel = false;
+        isImported = false;
+        controls.target.set(0, 10, 0);
+        statusEl.textContent = 'Grid Cleared • Empty';
+      }
+
+      clearGridBtn.addEventListener('click', clearGridModel);
+
+      snapBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!hasModel) {
+          statusEl.textContent = 'Import or generate a model first';
+          return;
+        }
+        clearArrows();
+        setSnapMode(!snapModeActive);
+        if (!snapModeActive) {
+          updateStatusSummary();
+        }
+      });
+
+      function snapFaceToFloor(hit) {
+        if (!hit || !hit.object || !hasModel) return;
+        modelGroup.updateMatrixWorld(true);
+
+        let faceNormalWorld = null;
+        if (hit.face) {
+          const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+          faceNormalWorld = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+        } else if (hit.point) {
+          const center = new THREE.Box3().setFromObject(modelGroup).getCenter(new THREE.Vector3());
+          faceNormalWorld = hit.point.clone().sub(center).normalize();
+        }
+        if (!faceNormalWorld || faceNormalWorld.lengthSq() < 1e-6) return;
+
+        const downAxis = new THREE.Vector3(0, -1, 0);
+        const alignQuat = new THREE.Quaternion().setFromUnitVectors(faceNormalWorld, downAxis);
+        modelGroup.quaternion.premultiply(alignQuat).normalize();
+        modelGroup.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(modelGroup);
+        if (!box.isEmpty()) {
+          modelGroup.position.y -= box.min.y;
+          modelGroup.updateMatrixWorld(true);
+          const center = box.setFromObject(modelGroup).getCenter(new THREE.Vector3());
+          controls.target.set(center.x, center.y, center.z);
+        }
+
+        clearArrows();
+        setSnapMode(false);
+        statusEl.textContent = 'Aligned selected face to floor (Y = 0)';
+      }
+
+      function setArrows(point, dirVec) {
+        const d = dirVec.clone().normalize();
+        outArrow.position.copy(point);
+        outArrow.setDirection(d);
+        inArrow.position.copy(point);
+        inArrow.setDirection(d.clone().negate());
+        markerMesh.position.copy(point).addScaledVector(d, 0.08);
+        markerMesh.lookAt(point.clone().add(d));
+      }
+
+      function pickFace(hit) {
+        const mesh = hit.object;
+        if (!mesh || !mesh.geometry || !hit.face) return;
+
+        const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+        const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+
+        let kind = 'extrude';
+        let dir = worldNormal.clone();
+
+        if (!isImported) {
+          if (Math.abs(worldNormal.y) > 0.85) {
+            kind = 'height';
+            dir = new THREE.Vector3(0, Math.sign(worldNormal.y) || 1, 0);
+          } else {
+            kind = 'diameter';
+            const radial = new THREE.Vector3(hit.point.x, 0, hit.point.z);
+            dir = radial.lengthSq() > 0.0001 ? radial.normalize() : new THREE.Vector3(1, 0, 0);
+          }
+        }
+
+        const posAttr = mesh.geometry.attributes.position;
+        activeFace = {
+          kind,
+          dir,
+          worldNormal,
+          point: hit.point.clone(),
+          mesh,
+          basePos: new Float32Array(posAttr.array),
+          delta: 0
+        };
+
+        setArrows(hit.point, dir);
+        arrowGroup.visible = true;
+        cylMat.emissive.setHex(0x1e3a8a);
+        cylMat.emissiveIntensity = 0.25;
+
+        if (kind === 'diameter') {
+          statusEl.textContent = 'Side selected • Drag to resize Diameter';
+        } else if (kind === 'height') {
+          statusEl.textContent = 'End selected • Drag to resize Height';
+        } else {
+          statusEl.textContent = 'Face selected • Drag to extrude';
+        }
+      }
+
+      function applyFaceMove(deltaMm) {
+        if (!activeFace) return;
+        activeFace.delta += deltaMm;
+
+        if (activeFace.kind === 'diameter') {
+          const nextD = Math.max(0.5, currentDiameterMm + deltaMm * 2);
+          setDimensionsMm(nextD, currentHeightMm, true);
+          const radial = new THREE.Vector3(activeFace.point.x, 0, activeFace.point.z);
+          if (radial.lengthSq() > 0.0001) {
+            radial.normalize().multiplyScalar(currentDiameterMm / 2);
+            activeFace.point.x = radial.x;
+            activeFace.point.z = radial.z;
+          }
+          setArrows(activeFace.point, activeFace.dir);
+          return;
+        }
+
+        if (activeFace.kind === 'height') {
+          const nextH = Math.max(0.5, currentHeightMm + deltaMm);
+          setDimensionsMm(currentDiameterMm, nextH, true);
+          activeFace.point.y = activeFace.worldNormal.y >= 0 ? currentHeightMm : 0;
+          setArrows(activeFace.point, activeFace.dir);
+          return;
+        }
+
+        const posAttr = activeFace.mesh.geometry.attributes.position;
+        const v = new THREE.Vector3();
+        const invWorld = new THREE.Matrix4().copy(activeFace.mesh.matrixWorld).invert();
+        const localN = activeFace.worldNormal.clone().transformDirection(invWorld).normalize();
+        for (let i = 0; i < posAttr.count; i++) {
+          v.fromArray(activeFace.basePos, i * 3);
+          if (v.clone().normalize().dot(localN) > 0.25) {
+            v.addScaledVector(localN, activeFace.delta);
+          }
+          posAttr.setXYZ(i, v.x, v.y, v.z);
+        }
+        posAttr.needsUpdate = true;
+        activeFace.mesh.geometry.computeVertexNormals();
+        const movedPt = activeFace.point.clone().addScaledVector(activeFace.worldNormal, activeFace.delta);
+        setArrows(movedPt, activeFace.worldNormal);
+      }
+
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      let lastTap = 0;
+      let lastTapX = 0;
+      let lastTapY = 0;
+      let downX = 0;
+      let downY = 0;
+      let pendingSelectHit = null;
+
+      function updateBadge(type) {
+        pointerBadge.textContent = type === 'pen' ? 'Pencil' : type === 'touch' ? 'Touch' : 'Pointer';
+      }
+
+      function hitModel(clientX, clientY) {
+        if (!hasModel) return null;
+        const rect = mainCanvas.getBoundingClientRect();
+        ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(modelGroup.children, true);
+        return hits.length > 0 ? hits[0] : null;
+      }
+
+      mainCanvas.addEventListener('pointerdown', (e) => {
+        updateBadge(e.pointerType);
+        activePointers.add(e.pointerId);
+
+        if (activePointers.size > 1) {
+          pendingSelectHit = null;
+          releaseFaceDrag();
+          return;
+        }
+
+        downX = e.clientX;
+        downY = e.clientY;
+        const hit = hitModel(e.clientX, e.clientY);
+        pendingSelectHit = hit;
+
+        if (!snapModeActive && !knurlPickActive && hit && activeFace && arrowGroup.visible && hit.object === activeFace.mesh) {
+          draggingFace = true;
+          dragPrevX = e.clientX;
+          dragPrevY = e.clientY;
+          controls.enabled = false;
+          try { mainCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      mainCanvas.addEventListener('pointermove', (e) => {
+        updateBadge(e.pointerType);
+        if (activePointers.size > 1) {
+          releaseFaceDrag();
+          return;
+        }
+        if (!draggingFace || !activeFace) return;
+
+        const p0 = activeFace.point.clone().project(camera);
+        const p1 = activeFace.point.clone().add(activeFace.dir).project(camera);
+        const dir2D = new THREE.Vector2(
+          (p1.x - p0.x) * (window.innerWidth * 0.5),
+          -(p1.y - p0.y) * (window.innerHeight * 0.5)
+        );
+        if (dir2D.length() > 0.001) dir2D.normalize();
+        else dir2D.set(0, -1);
+
+        const dx = e.clientX - dragPrevX;
+        const dy = e.clientY - dragPrevY;
+        dragPrevX = e.clientX;
+        dragPrevY = e.clientY;
+
+        const deltaMm = (dx * dir2D.x + dy * dir2D.y) / 6;
+        applyFaceMove(deltaMm);
+      });
+
+      function stopFaceDrag(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size > 0) {
+          releaseFaceDrag();
+          pendingSelectHit = null;
+          return;
+        }
+
+        const wasDragging = draggingFace;
+        releaseFaceDrag();
+        try { mainCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        const movedDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (!wasDragging && movedDist < 10) {
+          if (pendingSelectHit) {
+            if (snapModeActive) {
+              snapFaceToFloor(pendingSelectHit);
+            } else {
+              const now = Date.now();
+              if (now - lastTap < 360 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36) {
+                lastTap = 0;
+                clearArrows();
+                setSnapMode(true);
+              } else {
+                lastTap = now;
+                lastTapX = e.clientX;
+                lastTapY = e.clientY;
+                pickFace(pendingSelectHit);
+              }
+            }
+          } else if (arrowGroup.visible) {
+            clearArrows();
+            updateStatusSummary();
+          }
+        }
+        pendingSelectHit = null;
+      }
+      mainCanvas.addEventListener('pointerup', stopFaceDrag);
+      mainCanvas.addEventListener('pointercancel', stopFaceDrag);
+
+      diaSlider.addEventListener('input', () => {
+        setDimensionsMm(fromDisplayUnit(parseFloat(diaSlider.value)), currentHeightMm, false);
+      });
+      diaNum.addEventListener('input', () => {
+        const v = parseFloat(diaNum.value);
+        if (!isNaN(v) && v > 0) setDimensionsMm(fromDisplayUnit(v), currentHeightMm, false);
+      });
+      heightSlider.addEventListener('input', () => {
+        setDimensionsMm(currentDiameterMm, fromDisplayUnit(parseFloat(heightSlider.value)), false);
+      });
+      heightNum.addEventListener('input', () => {
+        const v = parseFloat(heightNum.value);
+        if (!isNaN(v) && v > 0) setDimensionsMm(currentDiameterMm, fromDisplayUnit(v), false);
+      });
+
+      window.handleImportedFile = function (file) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const reader = new FileReader();
+        reader.onerror = () => {
+          statusEl.textContent = 'Error reading ' + file.name;
+        };
+        reader.onload = async (ev) => {
+          const data = ev.target.result;
+          clearArrows();
+          setSnapMode(false);
+          knurlPickActive = false;
+          selectedImportSideInfo = null;
+          knurlApplied = false;
+          modelGroup.clear();
+          modelGroup.position.set(0, 0, 0);
+          modelGroup.quaternion.identity();
+          modelGroup.scale.set(1, 1, 1);
+
+          if (ext === 'stl' && THREE.STLLoader) {
+            const geo = new THREE.STLLoader().parse(data);
+            geo.computeVertexNormals();
+            modelGroup.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.55, roughness: 0.3, flatShading: true, side: THREE.DoubleSide })));
+          } else if (ext === 'obj' && THREE.OBJLoader) {
+            const obj = new THREE.OBJLoader().parse(new TextDecoder().decode(data));
+            obj.traverse((c) => {
+              if (c.isMesh) c.material = new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.55, roughness: 0.3, flatShading: true, side: THREE.DoubleSide });
+            });
+            modelGroup.add(obj);
+          } else if (ext === 'step' || ext === 'stp') {
+            statusEl.textContent = 'Parsing STEP geometry…';
+            const stepGroup = await parseStepWithOcct(data);
+            if (!stepGroup || stepGroup.children.length === 0) {
+              statusEl.textContent = 'Could not read STEP solid from ' + file.name;
+              return;
+            }
+            modelGroup.add(stepGroup);
+          } else {
+            statusEl.textContent = 'Unsupported file type: .' + ext;
+            return;
+          }
+
+          hasModel = true;
+          isImported = true;
+          const box = new THREE.Box3().setFromObject(modelGroup);
+          box.getSize(baseImportSize);
+          box.getCenter(controls.target);
+          currentDiameterMm = Number(Math.max(baseImportSize.x, baseImportSize.z).toFixed(1)) || 28;
+          currentHeightMm = Number(baseImportSize.y.toFixed(1)) || 20;
+          syncSizeUI(currentDiameterMm, currentHeightMm);
+          statusEl.textContent = `Loaded ${file.name} (${formatLength(currentDiameterMm)} × ${formatLength(currentHeightMm)})`;
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      refreshUnitUI();
+
+      // Top-Right 3D ViewCube
+      const cubeCanvas = document.getElementById('cube-canvas');
+      const cubeScene = new THREE.Scene();
+      const cubeCam = new THREE.PerspectiveCamera(42, 1, 0.1, 20);
+      cubeCam.position.set(0, 0, 5.2);
+
+      const cubeRenderer = new THREE.WebGLRenderer({ canvas: cubeCanvas, antialias: true, alpha: true });
+      cubeRenderer.setSize(132, 132);
+      cubeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      cubeScene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const cLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      cLight.position.set(4, 6, 5);
+      cubeScene.add(cLight);
+
+      function faceLabelTex(label, bg) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 122, 122);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const cubeFaces = [
+        { name: 'RIGHT', dir: new THREE.Vector3(1, 0, 0), bg: '#2b3954' },
+        { name: 'LEFT', dir: new THREE.Vector3(-1, 0, 0), bg: '#2b3954' },
+        { name: 'TOP', dir: new THREE.Vector3(0, 1, 0), bg: '#1e40af' },
+        { name: 'BOTTOM', dir: new THREE.Vector3(0, -1, 0), bg: '#2b3954' },
+        { name: 'FRONT', dir: new THREE.Vector3(0, 0, 1), bg: '#1d4ed8' },
+        { name: 'BACK', dir: new THREE.Vector3(0, 0, -1), bg: '#2b3954' }
+      ];
+
+      const cubeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 2.1, 2.1),
+        cubeFaces.map((f) => new THREE.MeshStandardMaterial({ map: faceLabelTex(f.name, f.bg), roughness: 0.4 }))
+      );
+      cubeScene.add(cubeMesh);
+
+      let snapPos = null;
+      let snapUp = new THREE.Vector3(0, 1, 0);
+
+      function snapToDir(dirVec) {
+        const dist = camera.position.distanceTo(controls.target) || 56;
+        snapPos = controls.target.clone().addScaledVector(dirVec.clone().normalize(), dist);
+        snapUp.set(0, 1, 0);
+        if (Math.abs(dirVec.y) > 0.9) snapUp.set(0, 0, -Math.sign(dirVec.y));
+        statusEl.textContent = 'View snapped';
+      }
+
+      function snapAerialCorner() {
+        snapPos = controls.target.clone().add(new THREE.Vector3(36, 42, 36));
+        snapUp.set(0, 1, 0);
+        statusEl.textContent = 'Aerial corner view';
+      }
+
+      const cubeRay = new THREE.Raycaster();
+      const cubeNdc = new THREE.Vector2();
+      let cubeDown = false;
+      let cubeMoved = false;
+      let cubeX = 0;
+      let cubeY = 0;
+      let cubeLastTap = 0;
+
+      cubeCanvas.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        cubeDown = true;
+        cubeMoved = false;
+        cubeX = e.clientX;
+        cubeY = e.clientY;
+        try { cubeCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      cubeCanvas.addEventListener('pointermove', (e) => {
+        if (!cubeDown) return;
+        const dx = e.clientX - cubeX;
+        const dy = e.clientY - cubeY;
+        if (Math.hypot(dx, dy) > 4) cubeMoved = true;
+        cubeX = e.clientX;
+        cubeY = e.clientY;
+
+        snapPos = null;
+        const offset = camera.position.clone().sub(controls.target);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        sph.theta -= dx * 0.012;
+        sph.phi = Math.max(0.08, Math.min(Math.PI - 0.08, sph.phi - dy * 0.012));
+        offset.setFromSpherical(sph);
+        camera.position.copy(controls.target).add(offset);
+        camera.lookAt(controls.target);
+      });
+
+      cubeCanvas.addEventListener('pointerup', (e) => {
+        if (!cubeDown) return;
+        cubeDown = false;
+        try { cubeCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (!cubeMoved) {
+          const now = Date.now();
+          if (now - cubeLastTap < 340) {
+            cubeLastTap = 0;
+            snapAerialCorner();
+            return;
+          }
+          cubeLastTap = now;
+
+          const rect = cubeCanvas.getBoundingClientRect();
+          cubeNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          cubeNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          cubeRay.setFromCamera(cubeNdc, cubeCam);
+          const hits = cubeRay.intersectObject(cubeMesh, false);
+          if (hits.length > 0 && hits[0].face) {
+            const f = cubeFaces[Math.floor(hits[0].face.materialIndex)];
+            if (f) snapToDir(f.dir);
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        if (snapPos) {
+          camera.up.lerp(snapUp, 0.22);
+          camera.position.lerp(snapPos, 0.22);
+          camera.lookAt(controls.target);
+          if (camera.position.distanceTo(snapPos) < 0.08) {
+            camera.position.copy(snapPos);
+            snapPos = null;
+          }
+        }
+        controls.update();
+        renderer.render(scene, camera);
+
+        cubeMesh.quaternion.copy(camera.quaternion).invert();
+        cubeRenderer.render(cubeScene, cubeCam);
+      }
+      renderLoop();
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
