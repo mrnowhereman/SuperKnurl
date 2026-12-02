@@ -1,0 +1,19 @@
+{
+  "name": "SuperKnurl",
+  "short_name": "SuperKnurl",
+  "description": "Browser-based 3D parametric knurling utility for cylinders and CAD models.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111318",
+  "theme_color": "#111318",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23161a23'/%3E%3Ccircle cx='256' cy='256' r='168' fill='none' stroke='%233b82f6' stroke-width='28'/%3E%3Cpath d='M160 160 L352 352 M352 160 L160 352 M256 112 L256 400 M112 256 L400 256' stroke='%2393c5fd' stroke-width='20' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
