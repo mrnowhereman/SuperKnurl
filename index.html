@@ -35,7 +35,7 @@
       top: 14px;
       left: 14px;
       bottom: 14px;
-      width: 244px;
+      width: 248px;
       z-index: 20;
       display: flex;
       flex-direction: column;
@@ -95,7 +95,7 @@
       font-size: 12px;
     }
 
-    .unit-toggle {
+    .seg-toggle {
       display: flex;
       gap: 4px;
       background: #10131a;
@@ -103,7 +103,7 @@
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
-    .unit-toggle button {
+    .seg-toggle button {
       flex: 1;
       padding: 6px 8px;
       font-size: 12px;
@@ -111,8 +111,12 @@
       background: transparent;
       color: #9ca3af;
     }
-    .unit-toggle button.active {
+    .seg-toggle button.active {
       background: #2563eb;
+      color: #ffffff;
+    }
+    .seg-toggle button.active-amber {
+      background: #d97706;
       color: #ffffff;
     }
 
@@ -244,7 +248,7 @@
       <span id="pointer-badge" class="badge">Pen/Touch</span>
     </div>
 
-    <div class="unit-toggle" role="group" aria-label="Dimension Units">
+    <div class="seg-toggle" role="group" aria-label="Dimension Units">
       <button id="unit-metric-btn" class="active" type="button">Metric (mm)</button>
       <button id="unit-imperial-btn" type="button">Imperial (in)</button>
     </div>
@@ -278,24 +282,48 @@
     </div>
 
     <div class="card">
+      <div class="card-title">Edge Chamfer / Fillet</div>
+      <button id="select-edge-btn" class="secondary small" type="button">Select Edge Mode</button>
+
+      <div class="seg-toggle" role="group" aria-label="Chamfer or Fillet">
+        <button id="edge-mode-chamfer" class="active" type="button">Chamfer</button>
+        <button id="edge-mode-fillet" type="button">Fillet</button>
+      </div>
+
+      <div class="row">
+        <label for="edge-size-slider">Edge Size</label>
+        <span id="edge-size-val">0.00 mm</span>
+      </div>
+      <input id="edge-size-slider" type="range" min="0" max="5.0" step="0.05" value="0" />
+
+      <div class="btn-row">
+        <button id="apply-edge-btn" class="small" type="button">Apply Edge</button>
+        <button id="clear-edge-btn" class="secondary small" type="button">Reset Edge</button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-title">Knurl Pattern</div>
       <select id="knurl-type">
-        <option value="diamond-knurl" selected>Diamond Knurl (Intersecting Helices)</option>
-        <option value="straight-knurl">Straight Knurl (Vertical Ridges)</option>
-        <option value="helical-knurl">Helical / Diagonal Knurl</option>
+        <option value="diamond-plus" selected>Diamond (+) Raised Pyramid</option>
+        <option value="diamond-minus">Diamond (-) Recessed Groove</option>
+        <option value="straight-knurl">Straight Knurl (Axial Ridges)</option>
+        <option value="helical-cw">Helical Knurl (CW)</option>
+        <option value="helical-ccw">Helical Knurl (CCW)</option>
+        <option value="annular-knurl">Annular Ring Knurl</option>
       </select>
 
       <div class="row">
         <label for="knurl-count-slider">Circumference Teeth</label>
-        <span id="knurl-count-val">36</span>
+        <span id="knurl-count-val">40</span>
       </div>
-      <input id="knurl-count-slider" type="range" min="12" max="80" step="2" value="36" />
+      <input id="knurl-count-slider" type="range" min="12" max="96" step="2" value="40" />
 
       <div class="row">
         <label for="knurl-depth-slider">Knurl Depth</label>
-        <span id="knurl-depth-val">0.60 mm</span>
+        <span id="knurl-depth-val">0.65 mm</span>
       </div>
-      <input id="knurl-depth-slider" type="range" min="0.15" max="2.0" step="0.05" value="0.6" />
+      <input id="knurl-depth-slider" type="range" min="0.15" max="2.0" step="0.05" value="0.65" />
 
       <div class="row">
         <label for="knurl-angle-slider">Helix Pitch Angle</label>
@@ -355,8 +383,7 @@
 
     let unitSystem = 'metric';
     let snapModeActive = false;
-    let knurlPickActive = false;
-    let selectedImportSideInfo = null;
+    let edgeSelectModeActive = false;
     let occtInstancePromise = null;
     let occtWriterPromise = null;
 
@@ -413,7 +440,12 @@
       snapBtn.classList.toggle('active-mode', snapModeActive);
       snapBtn.textContent = snapModeActive ? 'Tap Face to Snap…' : 'Snap';
       if (snapModeActive) {
-        knurlPickActive = false;
+        edgeSelectModeActive = false;
+        const selEdgeBtn = document.getElementById('select-edge-btn');
+        if (selEdgeBtn) {
+          selEdgeBtn.classList.remove('active-mode');
+          selEdgeBtn.textContent = 'Select Edge Mode';
+        }
         statusEl.textContent = 'Snap • Tap the face you want on the floor';
       }
     }
@@ -472,6 +504,7 @@
     let getExportTarget = () => null;
     let rebuildKnurlGeometry = null;
     let clearKnurlGeometry = null;
+    let rebuildModel = null;
 
     function handleFileSelectionEvent(e) {
       const file = e.target && e.target.files && e.target.files[0];
@@ -513,7 +546,7 @@
         'ISO-10303-21;',
         'HEADER;',
         "FILE_DESCRIPTION(('SuperKnurl AP214 Cylinder'),'2;1');",
-        "FILE_NAME('superknurl.step','2026-12-02T09:45:00',('SuperKnurl'),('SuperKnurl'),'SuperKnurl','SuperKnurl','');",
+        "FILE_NAME('superknurl.step','2026-12-02T10:20:00',('SuperKnurl'),('SuperKnurl'),'SuperKnurl','SuperKnurl','');",
         "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));",
         'ENDSEC;',
         'DATA;',
@@ -863,16 +896,46 @@
       scene.add(modelGroup);
       getExportTarget = () => modelGroup;
 
+      // Edge guide & highlight overlay
+      const edgeOverlayGroup = new THREE.Group();
+      scene.add(edgeOverlayGroup);
+
+      const selectedEdgeLineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 3 });
+      const edgeGuideLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+      let edgeGuideLines = null;
+      let selectedEdgeHighlight = null;
+
+      // Edge action arrow indicator
+      const edgeArrowGroup = new THREE.Group();
+      edgeArrowGroup.visible = false;
+      scene.add(edgeArrowGroup);
+
+      const edgeActionArrow = new THREE.ArrowHelper(
+        new THREE.Vector3(-1, -1, 0).normalize(),
+        new THREE.Vector3(),
+        10,
+        0xfbbf24,
+        3.0,
+        1.8
+      );
+      edgeArrowGroup.add(edgeActionArrow);
+
       let hasModel = false;
       let isImported = false;
       let baseImportSize = new THREE.Vector3(28, 20, 28);
       let currentDiameterMm = 28;
       let currentHeightMm = 20;
 
+      // Edge Chamfer / Fillet state
+      let edgeFeatureType = 'chamfer'; // 'chamfer' | 'fillet'
+      let edgeFeatureSizeMm = 0;
+      let selectedEdgeInfo = null; // { kind: 'top-rim' | 'bottom-rim' | 'vertical-rib', theta, y, point, dragDir }
+
+      // Knurl state
       let knurlApplied = false;
-      let knurlType = 'diamond-knurl';
-      let knurlCount = 36;
-      let knurlDepthMm = 0.6;
+      let knurlType = 'diamond-plus';
+      let knurlCount = 40;
+      let knurlDepthMm = 0.65;
       let knurlAngleDeg = 35;
 
       getCurrentDimsMm = () => ({
@@ -890,10 +953,18 @@
       const generateKnurlBtn = document.getElementById('generate-knurl-btn');
       const clearKnurlBtn = document.getElementById('clear-knurl-btn');
 
+      const selectEdgeBtn = document.getElementById('select-edge-btn');
+      const edgeModeChamferBtn = document.getElementById('edge-mode-chamfer');
+      const edgeModeFilletBtn = document.getElementById('edge-mode-fillet');
+      const edgeSizeSlider = document.getElementById('edge-size-slider');
+      const edgeSizeVal = document.getElementById('edge-size-val');
+      const applyEdgeBtn = document.getElementById('apply-edge-btn');
+      const clearEdgeBtn = document.getElementById('clear-edge-btn');
+
       const cylMat = new THREE.MeshStandardMaterial({
-        color: 0xa0aab8,
+        color: 0xa4aebc,
         metalness: 0.65,
-        roughness: 0.28,
+        roughness: 0.26,
         flatShading: true,
         side: THREE.DoubleSide
       });
@@ -903,6 +974,17 @@
       const heightSlider = document.getElementById('height-slider');
       const heightNum = document.getElementById('height-num');
       const unitLabels = document.querySelectorAll('.unit-label');
+
+      function refreshEdgeUI() {
+        const isChamfer = edgeFeatureType === 'chamfer';
+        edgeModeChamferBtn.className = isChamfer ? 'active' : '';
+        edgeModeFilletBtn.className = !isChamfer ? 'active-amber' : '';
+        edgeSizeSlider.max = unitSystem === 'imperial' ? (5.0 / MM_PER_INCH).toFixed(3) : '5.0';
+        edgeSizeSlider.step = unitSystem === 'imperial' ? '0.005' : '0.05';
+        edgeSizeSlider.value = toDisplayUnit(edgeFeatureSizeMm);
+        edgeSizeVal.textContent = formatLength(edgeFeatureSizeMm);
+        edgeActionArrow.setColor(isChamfer ? 0xfbbf24 : 0x38bdf8);
+      }
 
       function refreshUnitUI() {
         const isImp = unitSystem === 'imperial';
@@ -951,6 +1033,7 @@
         syncSizeUI(currentDiameterMm, currentHeightMm);
         knurlDepthVal.textContent = formatLength(knurlDepthMm);
         knurlDepthSlider.value = toDisplayUnit(knurlDepthMm);
+        refreshEdgeUI();
       }
 
       function syncSizeUI(dMm, hMm) {
@@ -963,14 +1046,41 @@
         heightNum.value = Number(hDisp.toFixed(dec));
       }
 
-      function sharpRidge(phase) {
-        const frac = (phase % 1 + 1) % 1;
+      // Ridge helper: 0 in valley, 1 at crest
+      function ridgeProfile(phase, power) {
+        const frac = ((phase % 1) + 1) % 1;
         const tri = 1 - Math.abs(frac * 2 - 1);
-        return Math.pow(tri, 1.35);
+        return Math.pow(tri, power || 1.25);
       }
 
-      function buildKnurledCylinderGeometry(diameterMm, heightMm, pattern, teethCount, depthMm, angleDeg) {
-        const cols = Math.max(12, Math.min(84, teethCount));
+      // Computes radial & vertical offset for chamfer/fillet on top/bottom rim edges
+      function edgeRimOffset(rBase, y, h, edgeSize, mode) {
+        if (!edgeSize || edgeSize <= 0.001) return { dr: 0, dy: 0 };
+        const maxAllowed = Math.min(rBase * 0.45, h * 0.45, edgeSize);
+        if (maxAllowed <= 0.001) return { dr: 0, dy: 0 };
+
+        // Top rim (y near h) or bottom rim (y near 0)
+        if (y >= h - maxAllowed) {
+          const t = Math.max(0, Math.min(1, (h - y) / maxAllowed)); // 0 at top edge, 1 inward
+          if (mode === 'fillet') {
+            const arc = Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)));
+            return { dr: -(1 - arc) * maxAllowed, dy: 0 };
+          }
+          return { dr: -t * maxAllowed, dy: 0 };
+        }
+        if (y <= maxAllowed) {
+          const t = Math.max(0, Math.min(1, y / maxAllowed)); // 0 at bottom edge, 1 inward
+          if (mode === 'fillet') {
+            const arc = Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)));
+            return { dr: -(1 - arc) * maxAllowed, dy: 0 };
+          }
+          return { dr: -t * maxAllowed, dy: 0 };
+        }
+        return { dr: 0, dy: 0 };
+      }
+
+      function buildKnurledCylinderGeometry(diameterMm, heightMm, pattern, teethCount, depthMm, angleDeg, edgeSizeMm, edgeMode) {
+        const cols = Math.max(12, Math.min(96, teethCount));
         const baseR = Math.max(0.5, diameterMm / 2);
         const h = Math.max(1.0, heightMm);
         const depth = Math.min(baseR * 0.25, Math.max(0.1, depthMm));
@@ -978,7 +1088,7 @@
 
         const circ = 2 * Math.PI * baseR;
         const cellPitch = circ / cols;
-        const rows = Math.max(8, Math.min(72, Math.round(h / Math.max(0.75, cellPitch * 0.85))));
+        const rows = Math.max(10, Math.min(84, Math.round(h / Math.max(0.65, cellPitch * 0.8))));
 
         const uSegs = cols * 2;
         const vSegs = rows * 2;
@@ -995,21 +1105,41 @@
           const helixShift = ((y / baseR) * slope) / ((2 * Math.PI) / cols);
 
           let r = baseR;
-          if (pattern === 'diamond-knurl') {
-            const ridgeCW = sharpRidge(phaseBase + helixShift);
-            const ridgeCCW = sharpRidge(phaseBase - helixShift);
-            const diamond = Math.min(ridgeCW, ridgeCCW);
-            r = (baseR - depth * 0.45) + diamond * depth;
-          } else if (pattern === 'helical-knurl') {
-            const ridge = sharpRidge(phaseBase + helixShift);
-            r = (baseR - depth * 0.45) + ridge * depth;
-          } else {
-            const ridge = sharpRidge(phaseBase);
-            r = (baseR - depth * 0.45) + ridge * depth;
+
+          if (pattern === 'diamond-plus') {
+            // Raised diamond/pyramid facets protruding outward from cylinder wall
+            const rCW = ridgeProfile(phaseBase + helixShift, 1.2);
+            const rCCW = ridgeProfile(phaseBase - helixShift, 1.2);
+            const diamond = Math.min(rCW, rCCW);
+            r = baseR + diamond * depth;
+          } else if (pattern === 'diamond-minus') {
+            // Recessed diamond grooves cut into the cylinder wall
+            const gCW = 1 - ridgeProfile(phaseBase + helixShift, 1.2);
+            const gCCW = 1 - ridgeProfile(phaseBase - helixShift, 1.2);
+            const groove = Math.max(gCW, gCCW);
+            r = baseR - groove * depth;
+          } else if (pattern === 'straight-knurl') {
+            // Crisp axial/vertical knurl teeth around circumference
+            const ridge = ridgeProfile(phaseBase, 1.15);
+            r = (baseR - depth * 0.35) + ridge * depth;
+          } else if (pattern === 'helical-cw') {
+            const ridge = ridgeProfile(phaseBase + helixShift, 1.2);
+            r = (baseR - depth * 0.35) + ridge * depth;
+          } else if (pattern === 'helical-ccw') {
+            const ridge = ridgeProfile(phaseBase - helixShift, 1.2);
+            r = (baseR - depth * 0.35) + ridge * depth;
+          } else if (pattern === 'annular-knurl') {
+            const ringCount = Math.max(4, Math.round(h / Math.max(1.2, cellPitch)));
+            const ring = ridgeProfile(v * ringCount, 1.2);
+            r = (baseR - depth * 0.35) + ring * depth;
           }
 
+          const rim = edgeRimOffset(r, y, h, edgeSizeMm, edgeMode);
+          const finalR = Math.max(0.25, r + rim.dr);
+          const finalY = Math.max(0, Math.min(h, y + rim.dy));
+
           const theta = u * Math.PI * 2;
-          return new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
+          return new THREE.Vector3(Math.cos(theta) * finalR, finalY, Math.sin(theta) * finalR);
         }
 
         const gridVerts = [];
@@ -1058,6 +1188,58 @@
         return nonIdx;
       }
 
+      function buildSmoothCylinderGeometry(diameterMm, heightMm, edgeSizeMm, edgeMode) {
+        const radius = Math.max(0.5, diameterMm / 2);
+        const h = Math.max(1.0, heightMm);
+        const edgeClamped = Math.min(radius * 0.45, h * 0.45, Math.max(0, edgeSizeMm || 0));
+
+        if (!edgeClamped || edgeClamped <= 0.001) {
+          return new THREE.CylinderGeometry(radius, radius, h, 48, 1, false);
+        }
+
+        // Lathe profile with chamfer or fillet at top & bottom edges
+        const pts = [];
+        const arcSteps = edgeMode === 'fillet' ? 8 : 1;
+
+        // Bottom center to bottom edge
+        pts.push(new THREE.Vector2(0, 0));
+        if (edgeMode === 'fillet') {
+          pts.push(new THREE.Vector2(radius - edgeClamped, 0));
+          for (let i = 1; i <= arcSteps; i++) {
+            const ang = Math.PI + (i / arcSteps) * (Math.PI / 2);
+            pts.push(new THREE.Vector2(
+              (radius - edgeClamped) + Math.cos(ang) * edgeClamped,
+              edgeClamped + Math.sin(ang) * edgeClamped
+            ));
+          }
+        } else {
+          pts.push(new THREE.Vector2(radius - edgeClamped, 0));
+          pts.push(new THREE.Vector2(radius, edgeClamped));
+        }
+
+        // Straight wall between bottom and top edges
+        pts.push(new THREE.Vector2(radius, h - edgeClamped));
+
+        if (edgeMode === 'fillet') {
+          for (let i = 1; i <= arcSteps; i++) {
+            const ang = (i / arcSteps) * (Math.PI / 2);
+            pts.push(new THREE.Vector2(
+              (radius - edgeClamped) + Math.cos(ang) * edgeClamped,
+              (h - edgeClamped) + Math.sin(ang) * edgeClamped
+            ));
+          }
+        } else {
+          pts.push(new THREE.Vector2(radius - edgeClamped, h));
+        }
+
+        // Top face to center
+        pts.push(new THREE.Vector2(0, h));
+
+        const latheGeo = new THREE.LatheGeometry(pts, 48);
+        latheGeo.computeVertexNormals();
+        return latheGeo;
+      }
+
       function buildCylinderGeometry(diameterMm, heightMm) {
         if (knurlApplied) {
           return buildKnurledCylinderGeometry(
@@ -1066,44 +1248,148 @@
             knurlType,
             knurlCount,
             knurlDepthMm,
-            knurlAngleDeg
+            knurlAngleDeg,
+            edgeFeatureSizeMm,
+            edgeFeatureType
           );
         }
-        const radius = diameterMm / 2;
-        return new THREE.CylinderGeometry(radius, radius, heightMm, 48, 1, false);
+        return buildSmoothCylinderGeometry(diameterMm, heightMm, edgeFeatureSizeMm, edgeFeatureType);
+      }
+
+      function rebuildEdgeGuides() {
+        if (edgeGuideLines) {
+          edgeOverlayGroup.remove(edgeGuideLines);
+          edgeGuideLines.geometry.dispose();
+          edgeGuideLines = null;
+        }
+        if (!hasModel || isImported) return;
+
+        const r = currentDiameterMm / 2;
+        const h = currentHeightMm;
+        const segs = 64;
+        const guidePts = [];
+
+        // Top & bottom rim circles
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          guidePts.push(
+            new THREE.Vector3(Math.cos(a0) * r, h, Math.sin(a0) * r),
+            new THREE.Vector3(Math.cos(a1) * r, h, Math.sin(a1) * r),
+            new THREE.Vector3(Math.cos(a0) * r, 0, Math.sin(a0) * r),
+            new THREE.Vector3(Math.cos(a1) * r, 0, Math.sin(a1) * r)
+          );
+        }
+
+        // 4 cardinal vertical edge guides
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2;
+          guidePts.push(
+            new THREE.Vector3(Math.cos(ang) * r, 0, Math.sin(ang) * r),
+            new THREE.Vector3(Math.cos(ang) * r, h, Math.sin(ang) * r)
+          );
+        }
+
+        const geo = new THREE.BufferGeometry().setFromPoints(guidePts);
+        edgeGuideLines = new THREE.LineSegments(geo, edgeGuideLineMat);
+        edgeGuideLines.visible = edgeSelectModeActive || Boolean(selectedEdgeInfo);
+        edgeOverlayGroup.add(edgeGuideLines);
+      }
+
+      function updateSelectedEdgeVisuals() {
+        if (selectedEdgeHighlight) {
+          edgeOverlayGroup.remove(selectedEdgeHighlight);
+          selectedEdgeHighlight.geometry.dispose();
+          selectedEdgeHighlight = null;
+        }
+        if (!selectedEdgeInfo || !hasModel || isImported) {
+          edgeArrowGroup.visible = false;
+          return;
+        }
+
+        const r = currentDiameterMm / 2;
+        const h = currentHeightMm;
+        const segs = 64;
+        const pts = [];
+
+        if (selectedEdgeInfo.kind === 'top-rim' || selectedEdgeInfo.kind === 'bottom-rim') {
+          const yRim = selectedEdgeInfo.kind === 'top-rim' ? h : 0;
+          for (let i = 0; i < segs; i++) {
+            const a0 = (i / segs) * Math.PI * 2;
+            const a1 = ((i + 1) / segs) * Math.PI * 2;
+            pts.push(
+              new THREE.Vector3(Math.cos(a0) * r, yRim, Math.sin(a0) * r),
+              new THREE.Vector3(Math.cos(a1) * r, yRim, Math.sin(a1) * r)
+            );
+          }
+          const radial = new THREE.Vector3(Math.cos(selectedEdgeInfo.theta), 0, Math.sin(selectedEdgeInfo.theta));
+          const vertSign = selectedEdgeInfo.kind === 'top-rim' ? -1 : 1;
+          const dir = radial.clone().multiplyScalar(-1).add(new THREE.Vector3(0, vertSign * 0.7, 0)).normalize();
+          const anchor = new THREE.Vector3(Math.cos(selectedEdgeInfo.theta) * r, yRim, Math.sin(selectedEdgeInfo.theta) * r);
+          selectedEdgeInfo.point.copy(anchor);
+          selectedEdgeInfo.dragDir.copy(dir);
+          edgeActionArrow.position.copy(anchor);
+          edgeActionArrow.setDirection(dir);
+          edgeActionArrow.setLength(Math.max(5, Math.min(12, currentHeightMm * 0.45)), 2.5, 1.5);
+          edgeArrowGroup.visible = true;
+        } else {
+          const ang = selectedEdgeInfo.theta;
+          pts.push(
+            new THREE.Vector3(Math.cos(ang) * r, 0, Math.sin(ang) * r),
+            new THREE.Vector3(Math.cos(ang) * r, h, Math.sin(ang) * r)
+          );
+          const radialIn = new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang)).normalize();
+          const anchor = new THREE.Vector3(Math.cos(ang) * r, h * 0.5, Math.sin(ang) * r);
+          selectedEdgeInfo.point.copy(anchor);
+          selectedEdgeInfo.dragDir.copy(radialIn);
+          edgeActionArrow.position.copy(anchor);
+          edgeActionArrow.setDirection(radialIn);
+          edgeActionArrow.setLength(Math.max(5, Math.min(10, currentDiameterMm * 0.35)), 2.5, 1.5);
+          edgeArrowGroup.visible = true;
+        }
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        selectedEdgeHighlight = new THREE.LineSegments(geo, selectedEdgeLineMat);
+        edgeOverlayGroup.add(selectedEdgeHighlight);
       }
 
       clearKnurlGeometry = function () {
         knurlApplied = false;
         if (hasModel && !isImported) {
-          rebuildCylinder(false);
+          rebuildModel(false);
         }
       };
 
       rebuildKnurlGeometry = function () {
         if (!hasModel || isImported) return;
-        rebuildCylinder(true);
+        rebuildModel(true);
       };
 
-      function rebuildCylinder(keepArrows) {
+      rebuildModel = function (keepArrows) {
         if (!hasModel || isImported) return;
         modelGroup.clear();
         modelGroup.position.set(0, 0, 0);
         modelGroup.quaternion.identity();
         const geo = buildCylinderGeometry(currentDiameterMm, currentHeightMm);
         const mesh = new THREE.Mesh(geo, cylMat);
-        mesh.position.y = knurlApplied ? 0 : currentHeightMm / 2;
+        // LatheGeometry and custom knurled geometry sit at y = 0; plain CylinderGeometry sits centered at y = h/2
+        const needsHalfY = !knurlApplied && !(edgeFeatureSizeMm > 0.001);
+        mesh.position.y = needsHalfY ? currentHeightMm / 2 : 0;
         modelGroup.add(mesh);
         controls.target.set(0, currentHeightMm / 2, 0);
+        rebuildEdgeGuides();
+        updateSelectedEdgeVisuals();
         if (!keepArrows) clearArrows();
-      }
+      };
 
       function updateStatusSummary(prefix) {
         if (!hasModel) {
           statusEl.textContent = (prefix ? prefix + ' • ' : '') + 'Grid Empty';
           return;
         }
-        statusEl.textContent = `Ø ${formatLength(currentDiameterMm)} • H ${formatLength(currentHeightMm)} • ${knurlApplied ? knurlType : 'Smooth'}`;
+        const knurlLabel = knurlApplied ? knurlType : 'Smooth';
+        const edgeLabel = edgeFeatureSizeMm > 0.001 ? ` • ${edgeFeatureType} ${formatLength(edgeFeatureSizeMm)}` : '';
+        statusEl.textContent = `Ø ${formatLength(currentDiameterMm)} • H ${formatLength(currentHeightMm)} • ${knurlLabel}${edgeLabel}`;
       }
 
       function setDimensionsMm(dMm, hMm, keepArrows) {
@@ -1112,7 +1398,7 @@
         syncSizeUI(currentDiameterMm, currentHeightMm);
 
         if (hasModel && !isImported) {
-          rebuildCylinder(keepArrows);
+          rebuildModel(keepArrows);
         } else if (hasModel && isImported) {
           modelGroup.scale.set(
             currentDiameterMm / (baseImportSize.x || 1),
@@ -1126,11 +1412,9 @@
       genCylinderBtn.addEventListener('click', () => {
         isImported = false;
         hasModel = true;
-        knurlPickActive = false;
-        selectedImportSideInfo = null;
         modelGroup.scale.set(1, 1, 1);
         setSnapMode(false);
-        rebuildCylinder(false);
+        rebuildModel(false);
         updateStatusSummary('Cylinder created');
       });
 
@@ -1148,10 +1432,94 @@
         updateStatusSummary();
       });
 
+      // Edge Chamfer / Fillet UI handlers
+      selectEdgeBtn.addEventListener('click', () => {
+        if (!hasModel || isImported) {
+          statusEl.textContent = 'Generate a cylinder first to select edges';
+          return;
+        }
+        edgeSelectModeActive = !edgeSelectModeActive;
+        selectEdgeBtn.classList.toggle('active-mode', edgeSelectModeActive);
+        selectEdgeBtn.textContent = edgeSelectModeActive ? 'Edge Mode ON (Tap Rim)' : 'Select Edge Mode';
+        if (edgeGuideLines) edgeGuideLines.visible = edgeSelectModeActive || Boolean(selectedEdgeInfo);
+        statusEl.textContent = edgeSelectModeActive
+          ? 'Tap near top/bottom rim or side edge, then drag with arrow'
+          : 'Edge selection mode off';
+      });
+
+      edgeModeChamferBtn.addEventListener('click', () => {
+        edgeFeatureType = 'chamfer';
+        refreshEdgeUI();
+        if (selectedEdgeInfo && edgeFeatureSizeMm > 0 && hasModel && !isImported) {
+          rebuildModel(true);
+        }
+        statusEl.textContent = 'Edge tool: Chamfer';
+      });
+
+      edgeModeFilletBtn.addEventListener('click', () => {
+        edgeFeatureType = 'fillet';
+        refreshEdgeUI();
+        if (selectedEdgeInfo && edgeFeatureSizeMm > 0 && hasModel && !isImported) {
+          rebuildModel(true);
+        }
+        statusEl.textContent = 'Edge tool: Fillet';
+      });
+
+      edgeSizeSlider.addEventListener('input', () => {
+        edgeFeatureSizeMm = Math.max(0, fromDisplayUnit(parseFloat(edgeSizeSlider.value)));
+        edgeSizeVal.textContent = formatLength(edgeFeatureSizeMm);
+        if (!selectedEdgeInfo && hasModel && !isImported) {
+          selectedEdgeInfo = {
+            kind: 'top-rim',
+            theta: 0,
+            point: new THREE.Vector3(currentDiameterMm / 2, currentHeightMm, 0),
+            dragDir: new THREE.Vector3(-1, -0.7, 0).normalize()
+          };
+        }
+        if (hasModel && !isImported) {
+          rebuildModel(true);
+        }
+        updateStatusSummary();
+      });
+
+      applyEdgeBtn.addEventListener('click', () => {
+        if (!hasModel || isImported) {
+          statusEl.textContent = 'Generate a cylinder first';
+          return;
+        }
+        if (!selectedEdgeInfo) {
+          selectedEdgeInfo = {
+            kind: 'top-rim',
+            theta: 0,
+            point: new THREE.Vector3(currentDiameterMm / 2, currentHeightMm, 0),
+            dragDir: new THREE.Vector3(-1, -0.7, 0).normalize()
+          };
+        }
+        if (edgeFeatureSizeMm <= 0.001) {
+          edgeFeatureSizeMm = 1.0;
+          refreshEdgeUI();
+        }
+        rebuildModel(true);
+        statusEl.textContent = `Applied ${edgeFeatureType} (${formatLength(edgeFeatureSizeMm)})`;
+      });
+
+      clearEdgeBtn.addEventListener('click', () => {
+        edgeFeatureSizeMm = 0;
+        selectedEdgeInfo = null;
+        edgeArrowGroup.visible = false;
+        refreshEdgeUI();
+        updateSelectedEdgeVisuals();
+        if (hasModel && !isImported) {
+          rebuildModel(true);
+        }
+        statusEl.textContent = 'Reset edge chamfer/fillet';
+      });
+
+      // Knurl UI handlers
       knurlTypeSelect.addEventListener('change', () => {
         knurlType = knurlTypeSelect.value;
         if (knurlApplied) rebuildKnurlGeometry();
-        statusEl.textContent = 'Pattern: ' + knurlType;
+        statusEl.textContent = 'Knurl: ' + knurlType;
       });
 
       knurlCountSlider.addEventListener('input', () => {
@@ -1192,7 +1560,7 @@
         statusEl.textContent = 'Cleared knurling';
       });
 
-      // Inward / Outward Arrows
+      // Face / Edge Arrows
       const arrowGroup = new THREE.Group();
       arrowGroup.visible = false;
       scene.add(arrowGroup);
@@ -1211,19 +1579,21 @@
 
       let activeFace = null;
       let draggingFace = false;
+      let draggingEdge = false;
       let dragPrevX = 0;
       let dragPrevY = 0;
       const activePointers = new Set();
 
-      function releaseFaceDrag() {
-        if (draggingFace) {
+      function releaseDrag() {
+        if (draggingFace || draggingEdge) {
           draggingFace = false;
+          draggingEdge = false;
           controls.enabled = true;
         }
       }
 
       function clearArrows() {
-        releaseFaceDrag();
+        releaseDrag();
         activeFace = null;
         arrowGroup.visible = false;
         cylMat.emissive.setHex(0x000000);
@@ -1233,8 +1603,18 @@
       function clearGridModel() {
         clearArrows();
         setSnapMode(false);
-        knurlPickActive = false;
-        selectedImportSideInfo = null;
+        edgeSelectModeActive = false;
+        selectEdgeBtn.classList.remove('active-mode');
+        selectEdgeBtn.textContent = 'Select Edge Mode';
+        selectedEdgeInfo = null;
+        edgeFeatureSizeMm = 0;
+        refreshEdgeUI();
+        updateSelectedEdgeVisuals();
+        if (edgeGuideLines) {
+          edgeOverlayGroup.remove(edgeGuideLines);
+          edgeGuideLines.geometry.dispose();
+          edgeGuideLines = null;
+        }
         knurlApplied = false;
         modelGroup.clear();
         modelGroup.position.set(0, 0, 0);
@@ -1302,6 +1682,58 @@
         inArrow.setDirection(d.clone().negate());
         markerMesh.position.copy(point).addScaledVector(d, 0.08);
         markerMesh.lookAt(point.clone().add(d));
+      }
+
+      function selectEdgeNearHit(hit) {
+        if (!hit || !hit.point || isImported) return false;
+        const p = hit.point;
+        const r = currentDiameterMm / 2;
+        const h = currentHeightMm;
+        const radialDist = Math.hypot(p.x, p.z);
+        const theta = Math.atan2(p.z, p.x);
+
+        // Snap to top rim, bottom rim, or nearest vertical edge
+        const nearTop = Math.abs(h - p.y) <= Math.max(2.5, h * 0.16) && radialDist >= r * 0.65;
+        const nearBot = Math.abs(p.y) <= Math.max(2.5, h * 0.16) && radialDist >= r * 0.65;
+
+        if (nearTop) {
+          selectedEdgeInfo = {
+            kind: 'top-rim',
+            theta,
+            point: new THREE.Vector3(Math.cos(theta) * r, h, Math.sin(theta) * r),
+            dragDir: new THREE.Vector3(-Math.cos(theta), -0.7, -Math.sin(theta)).normalize()
+          };
+        } else if (nearBot) {
+          selectedEdgeInfo = {
+            kind: 'bottom-rim',
+            theta,
+            point: new THREE.Vector3(Math.cos(theta) * r, 0, Math.sin(theta) * r),
+            dragDir: new THREE.Vector3(-Math.cos(theta), 0.7, -Math.sin(theta)).normalize()
+          };
+        } else {
+          const snappedTheta = Math.round(theta / (Math.PI / 2)) * (Math.PI / 2);
+          selectedEdgeInfo = {
+            kind: 'vertical-rib',
+            theta: snappedTheta,
+            point: new THREE.Vector3(Math.cos(snappedTheta) * r, h * 0.5, Math.sin(snappedTheta) * r),
+            dragDir: new THREE.Vector3(-Math.cos(snappedTheta), 0, -Math.sin(snappedTheta)).normalize()
+          };
+        }
+
+        clearArrows();
+        if (edgeGuideLines) edgeGuideLines.visible = true;
+        updateSelectedEdgeVisuals();
+        statusEl.textContent = `Edge selected (${selectedEdgeInfo.kind}) • Drag arrow to ${edgeFeatureType}`;
+        return true;
+      }
+
+      function applyEdgeDrag(deltaMm) {
+        if (!selectedEdgeInfo || isImported) return;
+        const maxEdge = Math.min(currentDiameterMm * 0.42, currentHeightMm * 0.42, 6.0);
+        edgeFeatureSizeMm = Math.max(0, Math.min(maxEdge, edgeFeatureSizeMm + deltaMm));
+        refreshEdgeUI();
+        rebuildModel(true);
+        statusEl.textContent = `${edgeFeatureType === 'chamfer' ? 'Chamfer' : 'Fillet'}: ${formatLength(edgeFeatureSizeMm)}`;
       }
 
       function pickFace(hit) {
@@ -1421,7 +1853,7 @@
 
         if (activePointers.size > 1) {
           pendingSelectHit = null;
-          releaseFaceDrag();
+          releaseDrag();
           return;
         }
 
@@ -1430,7 +1862,16 @@
         const hit = hitModel(e.clientX, e.clientY);
         pendingSelectHit = hit;
 
-        if (!snapModeActive && !knurlPickActive && hit && activeFace && arrowGroup.visible && hit.object === activeFace.mesh) {
+        if (!snapModeActive && selectedEdgeInfo && edgeArrowGroup.visible && hit && !isImported) {
+          draggingEdge = true;
+          dragPrevX = e.clientX;
+          dragPrevY = e.clientY;
+          controls.enabled = false;
+          try { mainCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+
+        if (!snapModeActive && !edgeSelectModeActive && hit && activeFace && arrowGroup.visible && hit.object === activeFace.mesh) {
           draggingFace = true;
           dragPrevX = e.clientX;
           dragPrevY = e.clientY;
@@ -1442,9 +1883,30 @@
       mainCanvas.addEventListener('pointermove', (e) => {
         updateBadge(e.pointerType);
         if (activePointers.size > 1) {
-          releaseFaceDrag();
+          releaseDrag();
           return;
         }
+
+        const dx = e.clientX - dragPrevX;
+        const dy = e.clientY - dragPrevY;
+        dragPrevX = e.clientX;
+        dragPrevY = e.clientY;
+
+        if (draggingEdge && selectedEdgeInfo) {
+          const p0 = selectedEdgeInfo.point.clone().project(camera);
+          const p1 = selectedEdgeInfo.point.clone().add(selectedEdgeInfo.dragDir).project(camera);
+          const dir2D = new THREE.Vector2(
+            (p1.x - p0.x) * (window.innerWidth * 0.5),
+            -(p1.y - p0.y) * (window.innerHeight * 0.5)
+          );
+          if (dir2D.length() > 0.001) dir2D.normalize();
+          else dir2D.set(-0.7, 0.7).normalize();
+
+          const deltaMm = (dx * dir2D.x + dy * dir2D.y) / 8;
+          applyEdgeDrag(deltaMm);
+          return;
+        }
+
         if (!draggingFace || !activeFace) return;
 
         const p0 = activeFace.point.clone().project(camera);
@@ -1456,11 +1918,6 @@
         if (dir2D.length() > 0.001) dir2D.normalize();
         else dir2D.set(0, -1);
 
-        const dx = e.clientX - dragPrevX;
-        const dy = e.clientY - dragPrevY;
-        dragPrevX = e.clientX;
-        dragPrevY = e.clientY;
-
         const deltaMm = (dx * dir2D.x + dy * dir2D.y) / 6;
         applyFaceMove(deltaMm);
       });
@@ -1468,13 +1925,13 @@
       function stopFaceDrag(e) {
         activePointers.delete(e.pointerId);
         if (activePointers.size > 0) {
-          releaseFaceDrag();
+          releaseDrag();
           pendingSelectHit = null;
           return;
         }
 
-        const wasDragging = draggingFace;
-        releaseFaceDrag();
+        const wasDragging = draggingFace || draggingEdge;
+        releaseDrag();
         try { mainCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
 
         const movedDist = Math.hypot(e.clientX - downX, e.clientY - downY);
@@ -1482,6 +1939,8 @@
           if (pendingSelectHit) {
             if (snapModeActive) {
               snapFaceToFloor(pendingSelectHit);
+            } else if (edgeSelectModeActive) {
+              selectEdgeNearHit(pendingSelectHit);
             } else {
               const now = Date.now();
               if (now - lastTap < 360 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36) {
@@ -1530,8 +1989,8 @@
           const data = ev.target.result;
           clearArrows();
           setSnapMode(false);
-          knurlPickActive = false;
-          selectedImportSideInfo = null;
+          selectedEdgeInfo = null;
+          edgeArrowGroup.visible = false;
           knurlApplied = false;
           modelGroup.clear();
           modelGroup.position.set(0, 0, 0);
