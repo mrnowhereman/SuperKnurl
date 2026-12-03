@@ -267,30 +267,13 @@
       <button id="unit-imperial-btn" type="button">Imperial (in)</button>
     </div>
 
-    <!-- Chamfer & Fillet Tool Card right near the top -->
-    <div class="card card-edge">
-      <div class="card-title">Edge Chamfer (Bevel) &amp; Fillet (Round)</div>
-      <div id="edge-selection-info" class="edge-state-line">Hover an edge on the model, then click to select</div>
-      <div class="btn-row">
-        <button id="chamfer-tool-btn" class="tool-chamfer selected-tool" type="button">Chamfer (Bevel)</button>
-        <button id="fillet-tool-btn" class="tool-fillet" type="button">Fillet (Round)</button>
-      </div>
-      <div class="row">
-        <label for="edge-size-slider">Bevel / Radius</label>
-        <span id="edge-size-val">0.00 mm</span>
-      </div>
-      <input id="edge-size-slider" type="range" min="0" max="5.0" step="0.05" value="0" />
-      <div class="btn-row">
-        <button id="clear-edge-btn" class="secondary small" type="button">Clear Edge</button>
-      </div>
-    </div>
+    <!-- 1. Import File at the very top of the tool box -->
+    <label id="import-btn" class="btn-label" for="file-input">Import File</label>
 
+    <!-- 2. Cylinder Generation & Dimensions -->
     <div class="card">
-      <div class="card-title">Model &amp; Cylinder</div>
-      <div class="btn-row">
-        <button id="gen-cylinder-btn" class="small" type="button">Generate Cyl</button>
-        <label id="import-btn" class="btn-label small" for="file-input">Import</label>
-      </div>
+      <div class="card-title">Cylinder Generate &amp; Dimensions</div>
+      <button id="gen-cylinder-btn" type="button">Generate Cylinder</button>
       <div class="btn-row">
         <button id="snap-btn" class="secondary small" type="button">Snap Floor</button>
         <button id="clear-grid-btn" class="secondary small" type="button">Clear Grid</button>
@@ -315,6 +298,25 @@
       <input id="height-slider" type="range" min="1" max="100" step="0.5" value="20" />
     </div>
 
+    <!-- 3. Chamfer & Fillet Tool directly under Cylinder Generate & Dimensions -->
+    <div class="card card-edge">
+      <div class="card-title">Chamfer (Bevel) &amp; Fillet (Round)</div>
+      <div id="edge-selection-info" class="edge-state-line">Hover an edge on the model, then click to select</div>
+      <div class="btn-row">
+        <button id="chamfer-tool-btn" class="tool-chamfer selected-tool" type="button">Chamfer (Bevel)</button>
+        <button id="fillet-tool-btn" class="tool-fillet" type="button">Fillet (Round)</button>
+      </div>
+      <div class="row">
+        <label for="edge-size-slider">Bevel / Radius</label>
+        <span id="edge-size-val">0.00 mm</span>
+      </div>
+      <input id="edge-size-slider" type="range" min="0" max="5.0" step="0.05" value="0" />
+      <div class="btn-row">
+        <button id="clear-edge-btn" class="secondary small" type="button">Clear Edge</button>
+      </div>
+    </div>
+
+    <!-- 4. Knurl Pattern -->
     <div class="card">
       <div class="card-title">Knurl Pattern</div>
       <select id="knurl-type">
@@ -350,7 +352,7 @@
       </div>
     </div>
 
-    <div id="status">Ready • Click Generate Cyl to start</div>
+    <div id="status">Ready • Click Generate Cylinder to start</div>
 
     <div class="bottom-export">
       <div id="export-menu">
@@ -552,7 +554,7 @@
         'ISO-10303-21;',
         'HEADER;',
         "FILE_DESCRIPTION(('SuperKnurl AP214 Cylinder'),'2;1');",
-        "FILE_NAME('superknurl.step','2026-12-02T10:30:00',('SuperKnurl'),('SuperKnurl'),'SuperKnurl','SuperKnurl','');",
+        "FILE_NAME('superknurl.step','2026-12-03T11:58:00',('SuperKnurl'),('SuperKnurl'),'SuperKnurl','SuperKnurl','');",
         "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));",
         'ENDSEC;',
         'DATA;',
@@ -902,7 +904,6 @@
       scene.add(modelGroup);
       getExportTarget = () => modelGroup;
 
-      // Edge hover & selection highlight objects
       const edgeOverlayGroup = new THREE.Group();
       scene.add(edgeOverlayGroup);
 
@@ -911,7 +912,6 @@
       let hoverEdgeLine = null;
       let selectedEdgeLine = null;
 
-      // Engagement Arrow on selected edge
       const edgeArrowGroup = new THREE.Group();
       edgeArrowGroup.visible = false;
       scene.add(edgeArrowGroup);
@@ -932,13 +932,11 @@
       let currentDiameterMm = 28;
       let currentHeightMm = 20;
 
-      // Edge Chamfer / Fillet state
-      let edgeToolMode = 'chamfer'; // 'chamfer' (bevel) | 'fillet' (round)
+      let edgeToolMode = 'chamfer';
       let edgeFeatureSizeMm = 0;
-      let hoveredEdgeSpec = null;  // { kind: 'top-rim' | 'bottom-rim' | 'vertical', theta }
-      let selectedEdgeSpec = null; // { kind: 'top-rim' | 'bottom-rim' | 'vertical', theta, point, dragDir }
+      let hoveredEdgeSpec = null;
+      let selectedEdgeSpec = null;
 
-      // Knurl state
       let knurlApplied = false;
       let knurlType = 'diamond-plus';
       let knurlCount = 40;
@@ -1061,7 +1059,6 @@
         return Math.pow(tri, power || 1.2);
       }
 
-      // Computes radial & vertical offset for chamfer (bevel) or fillet (round) on rims
       function edgeRimOffset(rBase, y, h, edgeSize, mode, activeKind) {
         if (!edgeSize || edgeSize <= 0.001) return { dr: 0, dy: 0 };
         const maxAllowed = Math.min(rBase * 0.45, h * 0.45, edgeSize);
@@ -1432,7 +1429,6 @@
         updateStatusSummary();
       });
 
-      // Chamfer & Fillet Tool Buttons
       chamferToolBtn.addEventListener('click', () => {
         edgeToolMode = 'chamfer';
         refreshEdgeUI();
@@ -1474,7 +1470,6 @@
         updateStatusSummary('Edge cleared');
       });
 
-      // Knurl UI handlers
       knurlTypeSelect.addEventListener('change', () => {
         knurlType = knurlTypeSelect.value;
         if (knurlApplied) rebuildKnurlGeometry();
@@ -1519,7 +1514,6 @@
         statusEl.textContent = 'Cleared knurling';
       });
 
-      // Face arrows
       const arrowGroup = new THREE.Group();
       arrowGroup.visible = false;
       scene.add(arrowGroup);
@@ -1784,7 +1778,6 @@
         const hit = hitModel(e.clientX, e.clientY);
         pendingSelectHit = hit;
 
-        // If an edge is already selected and user drags on the model/arrow, drag chamfer/fillet size
         if (!snapModeActive && selectedEdgeSpec && edgeArrowGroup.visible && hit && !isImported) {
           const hitEdge = classifyEdgeFromHit(hit);
           if (hitEdge && hitEdge.kind === selectedEdgeSpec.kind) {
@@ -1848,7 +1841,6 @@
           return;
         }
 
-        // Hover highlight edge under pointer
         if (hasModel && !isImported && !snapModeActive && e.pointerType !== 'touch') {
           const hit = hitModel(e.clientX, e.clientY);
           const nextHover = hit ? classifyEdgeFromHit(hit) : null;
@@ -1993,7 +1985,6 @@
 
       refreshUnitUI();
 
-      // Top-Right 3D ViewCube
       const cubeCanvas = document.getElementById('cube-canvas');
       const cubeScene = new THREE.Scene();
       const cubeCam = new THREE.PerspectiveCamera(42, 1, 0.1, 20);
